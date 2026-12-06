@@ -10,6 +10,7 @@ if (!C || C.SUPABASE_URL.includes('YOUR-PROJECT')) {
   throw new Error('Supabase not configured');
 }
 const sb = supabase.createClient(new URL(C.SUPABASE_URL.trim()).origin, C.SUPABASE_ANON_KEY.trim());
+let recovering = location.hash.includes('type=recovery');
 let me = null, profile = null, view = 'discover', openChat = null, postChan = null, msgChan = null;
 
 // ---------- helpers ----------
@@ -19,7 +20,7 @@ async function nameMap(ids) {
   const { data } = await sb.from('public_profiles').select('id,name,username,avatar_url').in('id', ids);
   return Object.fromEntries((data || []).map(p => [p.id, p]));
 }
-const avatar = (name, url) => url ? `<div class="av"><img src="${esc(url)}" alt=""></div>` : `<div class="av">${esc((name || '?')[0])}</div>`;
+const avatar = (name, url) => imgOk(url) ? `<div class="av"><img src="${esc(url)}" alt=""></div>` : `<div class="av">${esc((name || '?')[0])}</div>`;
 function resizeImg(file) {
   return new Promise((res, rej) => {
     const img = new Image();
@@ -32,16 +33,35 @@ const skillTags = a => (a || []).map(s => `<span class="skill">${esc(s)}</span>`
 const time = t => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
 // ---------- auth ----------
-function renderAuth() {
-  $('#nav').classList.add('d-none'); $('#out').classList.add('d-none');
-  app.innerHTML = `<h2 class="mt-3">Find developers to build with</h2>
-  <p class="text-secondary">Match by skills, join communities, chat and call.</p>
-  <form data-form="auth" class="cardx">
+function renderAuth(mode = 'in') {
+  $('#nav').classList.add('d-none'); $('#out').classList.add('d-none'); recovering = false;
+  const lg = (k, t) => `<button type="button" class="btn btn-link p-0 align-baseline small" data-act="legal" data-k="${k}">${t}</button>`;
+  app.innerHTML = mode === 'up' ? `<button class="btn btn-sm btn-outline-secondary mt-3" data-act="authmode" data-m="in">Back to sign in</button>
+  <h2 class="mt-3">Create your account</h2>
+  <form data-form="signup" class="cardx">
     <input class="form-control mb-2" name="email" type="email" placeholder="Email" required autocomplete="email">
-    <input class="form-control mb-2" name="password" type="password" placeholder="Password (min 6 characters)" minlength="6" required autocomplete="current-password">
-    <div class="d-flex gap-2"><button class="btn btn-primary flex-fill" name="mode" value="in">Sign in</button>
-    <button class="btn btn-outline-primary flex-fill" name="mode" value="up">Create account</button></div>
+    <input class="form-control mb-2" name="password" type="password" placeholder="Password (min 8 characters)" minlength="8" required autocomplete="new-password">
+    <input class="form-control mb-3" name="password2" type="password" placeholder="Repeat password" minlength="8" required autocomplete="new-password">
+    <div class="form-check mb-3"><input class="form-check-input" type="checkbox" name="terms" id="terms" required>
+    <label class="form-check-label small" for="terms">I have read and agree to the ${lg('terms', 'Terms')}, the ${lg('privacy', 'Privacy Policy')} and the ${lg('deletion', 'Account Deletion Policy')}.</label></div>
+    <button class="btn btn-primary w-100">Create account</button></form>`
+  : mode === 'reset' ? `<button class="btn btn-sm btn-outline-secondary mt-3" data-act="authmode" data-m="in">Back to sign in</button>
+  <h2 class="mt-3">Reset your password</h2><p class="text-secondary">Enter your email and we will send you a link to choose a new password.</p>
+  <form data-form="reset" class="cardx"><input class="form-control mb-3" name="email" type="email" placeholder="Email" required autocomplete="email"><button class="btn btn-primary w-100">Send reset link</button></form>`
+  : `<h2 class="mt-3">Find developers to build with</h2>
+  <p class="text-secondary">Match by skills, join communities, chat and share what you build.</p>
+  <form data-form="signin" class="cardx">
+    <input class="form-control mb-2" name="email" type="email" placeholder="Email" required autocomplete="email">
+    <input class="form-control mb-2" name="password" type="password" placeholder="Password" required autocomplete="current-password">
+    <button class="btn btn-primary w-100 mb-2">Sign in</button>
+    <div class="d-flex justify-content-between"><button type="button" class="btn btn-link p-0 small" data-act="authmode" data-m="reset">Forgot password?</button><button type="button" class="btn btn-link p-0 small" data-act="authmode" data-m="up">Create account</button></div>
   </form>`;
+}
+function renderNewPass() {
+  $('#nav').classList.add('d-none'); $('#out').classList.add('d-none');
+  app.innerHTML = `<h2 class="mt-3">Choose a new password</h2><form data-form="newpass" class="cardx">
+    <input class="form-control mb-2" name="password" type="password" placeholder="New password (min 8 characters)" minlength="8" required autocomplete="new-password">
+    <input class="form-control mb-3" name="password2" type="password" placeholder="Repeat new password" minlength="8" required autocomplete="new-password"><button class="btn btn-primary w-100">Save password</button></form>`;
 }
 
 function renderSetup() {
@@ -57,23 +77,24 @@ function renderSetup() {
 
 async function boot() {
   const { data: { session } } = await sb.auth.getSession();
+  if (recovering && session) return renderNewPass();
   if (!session) return renderAuth();
   me = session.user;
   const { data } = await sb.from('profiles').select('*').eq('id', me.id).maybeSingle();
   profile = data;
   if (!profile) return renderSetup();
   $('#nav').classList.remove('d-none'); $('#out').classList.remove('d-none');
-  subscribeMessages(); showPoints();
-  go('discover');
+  subscribeMessages(); startPresence();
+  location.hash.startsWith('#p=') ? openShared(location.hash.slice(3)) : location.hash.startsWith('#u=') ? go('user', location.hash.slice(3)) : go('discover');
 }
-sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_OUT') { me = null; renderAuth(); } });
+sb.auth.onAuthStateChange((ev) => { if (ev === 'PASSWORD_RECOVERY') { recovering = true; renderNewPass(); } if (ev === 'SIGNED_OUT') { me = null; renderAuth(); } });
 
 // ---------- navigation ----------
 function go(v, arg) {
-  view = v; openChat = null; app.classList.remove('view'); void app.offsetWidth; app.classList.add('view'); if (v === 'friends' || v === 'chat') setUnread(0); app.innerHTML = '<div class="sk"></div><div class="sk"></div><div class="sk"></div>';
+  view = v; openChat = null; app.classList.remove('view'); void app.offsetWidth; app.classList.add('view'); app.classList.toggle('wide', v === 'play'); document.body.classList.toggle('pf-on', ['profile', 'user', 'edit'].includes(v)); if (v === 'friends' || v === 'chat') setUnread(0); app.innerHTML = '<div class="sk"></div><div class="sk"></div><div class="sk"></div>';
   if (postChan) { sb.removeChannel(postChan); postChan = null; }
   document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
-  ({ discover: vDiscover, friends: vFriends, communities: vCommunities, profile: vProfile, code: vCode, chat: vChat, community: vCommunity })[v](arg);
+  ({ discover: vDiscover, friends: vFriends, communities: vCommunities, profile: vProfile, play: vPlay, user: vUser, edit: vEditProfile, chat: vChat, community: vCommunity })[v](arg);
 }
 
 // ---------- discover ----------
@@ -102,7 +123,7 @@ async function vDiscover(opts = {}) {
     const btn = !f ? `<button class="btn btn-sm btn-primary" data-act="add" data-id="${p.id}">Add friend</button>`
       : `<span class="badge text-bg-light border">${f.status === 'accepted' ? 'Friends' : 'Pending'}</span>`;
     return `<div class="cardx"><div class="d-flex justify-content-between align-items-start">
-      <div class="d-flex gap-2 align-items-center">${avatar(p.name, p.avatar_url)}<div><b>${esc(p.name)}</b> ${p.is_anonymous ? '<span class="badge text-bg-secondary">anonymous</span>' : ''}
+      <div class="d-flex gap-2 align-items-center" role="button" data-act="user" data-id="${p.id}">${avatar(p.name, p.avatar_url)}<div><b>${esc(p.name)}</b> ${p.is_anonymous ? '<span class="badge text-bg-secondary">anonymous</span>' : ''}
       <div class="small text-secondary">${p.username ? '@' + esc(p.username) : ''}${p.github_username ? ' · github.com/' + esc(p.github_username) : ''}${p.distance_km != null ? ' · ~' + p.distance_km + ' km away' : ''}</div></div></div>${btn}</div>
       ${p.bio ? `<p class="my-2">${esc(p.bio)}</p>` : ''}<div>${skillTags(p.skills)}</div></div>`;
   }).join('') : '<div class="empty">No developers found yet.<br>Try another skill, or invite a friend.<br><button class="btn btn-outline-primary btn-sm mt-2" data-act="share">Copy app link</button></div>';
@@ -124,10 +145,8 @@ async function vFriends() {
       <button class="btn btn-sm btn-outline-secondary" data-act="decline" data-fid="${f.id}">Decline</button></div></div>`).join('') : '<p class="text-secondary">No pending requests.</p>'}
     ${sent.length ? `<p class="small text-secondary">Waiting on: ${sent.map(f => nm(other(f))).join(', ')}</p>` : ''}
     <h3 class="mt-3">Friends</h3>${friends.length ? friends.map(f => { const id = other(f); return `<div class="cardx d-flex justify-content-between align-items-center">
-      <div class="d-flex align-items-center gap-2">${avatar(names[id]?.name, names[id]?.avatar_url)}<b>${nm(id)}</b></div><div class="d-flex gap-1">
-      <button class="btn btn-sm btn-primary" data-act="chat" data-id="${id}">Message</button>
-      <button class="btn btn-sm btn-outline-primary" data-act="call" data-id="${id}" data-video="0">Voice</button>
-      <button class="btn btn-sm btn-outline-primary" data-act="call" data-id="${id}" data-video="1">Video</button></div></div>`; }).join('') : '<div class="empty">No friends yet.<br><button class="btn btn-primary btn-sm mt-2" data-act="nav" data-v="discover">Find developers</button></div>'}`;
+      <div class="d-flex align-items-center gap-2" role="button" data-act="user" data-id="${id}">${avatar(names[id]?.name, names[id]?.avatar_url)}<b>${nm(id)}</b></div><div class="d-flex gap-1">
+      <button class="btn btn-sm btn-primary" data-act="chat" data-id="${id}">Message</button></div></div>`; }).join('') : '<div class="empty">No friends yet.<br><button class="btn btn-primary btn-sm mt-2" data-act="nav" data-v="discover">Find developers</button></div>'}`;
 }
 
 // ---------- private chat ----------
@@ -139,28 +158,20 @@ async function vChat(id) {
   if (error) return fail(error);
   app.innerHTML = `<div class="d-flex justify-content-between align-items-center mb-2">
     <button class="btn btn-sm btn-outline-secondary" data-act="nav" data-v="friends">Back</button><b>${esc(names[id]?.name || 'Developer')}</b>
-    <button class="btn btn-sm btn-outline-primary" data-act="call" data-id="${id}" data-video="1">Video</button></div>
+    <span></span></div>
     <div class="chat" id="chat">${data.map(bubble).join('')}</div>
-    <form data-form="send" class="d-flex gap-2 mt-2"><input class="form-control" name="body" placeholder="Message" maxlength="2000" autocomplete="off" required><button class="btn btn-primary">Send</button></form>`;
-  const c = $('#chat'); c.scrollTop = c.scrollHeight;
+    <form data-form="send" class="d-flex gap-2 mt-2"><label class="btn btn-outline-primary mb-0" aria-label="Send a picture">Photo<input type="file" accept="image/jpeg,image/png,image/webp" hidden data-chatimg></label><input class="form-control" name="body" placeholder="Message" maxlength="2000" autocomplete="off" required><button class="btn btn-primary">Send</button></form>
+    <div class="small text-secondary mt-2">Pictures only, no voice or video. Keep it work-safe: abusive language and adult content are blocked and can be reported. Location data is removed from pictures.</div>`;
+  const c = $('#chat'); c.scrollTop = c.scrollHeight; hydrateImgs();
 }
-const bubble = m => `<div class="bub ${m.sender === me.id ? 'me' : ''}">${esc(m.body)}<small>${time(m.created_at)}</small></div>`;
-function pushBubble(m) { const c = $('#chat'); if (!c) return; c.insertAdjacentHTML('beforeend', bubble(m)); c.scrollTop = c.scrollHeight; }
+const bubble = m => `<div class="bub ${m.sender === me.id ? 'me' : ''}">${m.image_path ? `<img class="chatimg" data-path="${esc(m.image_path)}" alt="Picture">` : esc(m.body)}<small>${time(m.created_at)}${m.sender !== me.id ? ` · <button class="btn btn-link p-0 text-reset" style="font-size:.7rem" data-act="report" data-id="${esc(m.id)}">Report</button>` : ''}</small></div>`;
+function pushBubble(m) { const c = $('#chat'); if (!c) return; c.insertAdjacentHTML('beforeend', bubble(m)); c.scrollTop = c.scrollHeight; hydrateImgs(); }
 
 function subscribeMessages() {
   if (msgChan) return;
   msgChan = sb.channel('inbox').on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter: `recipient=eq.${me.id}` }, p => {
     if (view === 'chat' && openChat === p.new.sender) pushBubble(p.new); else { toast('New message received'); setUnread(unread + 1); }
   }).on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'friendships', filter: `addressee=eq.${me.id}` }, () => { toast('New friend request'); setUnread(unread + 1); }).subscribe();
-}
-
-// ---------- calls (integration point) ----------
-// Swap this function to use Daily, LiveKit, Twilio or WebRTC + Supabase Realtime signaling.
-async function startCall(friendId, video) {
-  const room = 'cc-' + [me.id, friendId].sort().join('').replace(/-/g, '').slice(0, 40);
-  const url = `${C.CALL_PROVIDER_BASE}${room}#config.startWithVideoMuted=${!video}`;
-  await sb.from('messages').insert({ sender: me.id, recipient: friendId, body: `${video ? 'Video' : 'Voice'} call: ${url}` });
-  window.open(url, '_blank', 'noopener');
 }
 
 // ---------- communities ----------
@@ -171,26 +182,31 @@ async function vCommunities() {
   if (error) return fail(error);
   const mine = new Set((ms || []).filter(m => m.user_id === me.id).map(m => m.community_id));
   const count = id => (ms || []).filter(m => m.community_id === id).length;
-  app.innerHTML = `<form data-form="newcomm" class="cardx"><b>Start a community</b>
+  app.innerHTML = `<form data-form="newcomm" class="cardx"><b>Start a community</b> <span class="small text-secondary">You become its admin</span>
     <input class="form-control my-2" name="name" placeholder="Name (e.g. Rust beginners)" minlength="3" maxlength="40" required>
     <input class="form-control mb-2" name="description" placeholder="What is it about?" maxlength="140">
     <button class="btn btn-primary btn-sm">Create community</button></form>
-    ${cs.map(c => `<div class="cardx d-flex justify-content-between align-items-center"><div><b>${esc(c.name)}</b>
-      <div class="small text-secondary">${esc(c.description)} · ${count(c.id)} members</div></div>
-      ${mine.has(c.id) ? `<button class="btn btn-sm btn-primary" data-act="opencomm" data-id="${c.id}">Open</button>`
-        : `<button class="btn btn-sm btn-outline-primary" data-act="join" data-id="${c.id}">Join</button>`}</div>`).join('') || '<p class="text-secondary">No communities yet. Start the first one above.</p>'}`;
+    ${cs.map(c => `<div class="cardx d-flex justify-content-between align-items-center gap-2"><div><b>${esc(c.name)}</b>${c.created_by === me.id ? ' <span class="badge text-bg-warning">Admin</span>' : ''}
+      <div class="small text-secondary">${esc(c.description)} · ${count(c.id)} members</div></div><div class="d-flex gap-1">
+      ${mine.has(c.id) ? `<button class="btn btn-sm btn-primary" data-act="opencomm" data-id="${c.id}">Open</button>` : `<button class="btn btn-sm btn-outline-primary" data-act="join" data-id="${c.id}">Join</button>`}
+      ${c.created_by === me.id ? `<button class="btn btn-sm btn-outline-danger" data-act="delcomm" data-id="${c.id}">Delete</button>` : ''}</div></div>`).join('') || '<p class="text-secondary">No communities yet. Start the first one above.</p>'}`;
 }
 
 async function vCommunity(id) {
-  const [{ data: c }, { data: posts, error }] = await Promise.all([
+  const [{ data: c, error: e1 }, { data: posts, error }, { data: ms }] = await Promise.all([
     sb.from('communities').select('*').eq('id', id).single(),
-    sb.from('community_posts').select('*').eq('community_id', id).order('created_at').limit(100)]);
-  if (error) return fail(error);
-  const names = await nameMap(posts.map(p => p.author));
-  const post = p => `<div class="bub ${p.author === me.id ? 'me' : ''}"><small>${esc(names[p.author]?.name || 'Developer')}</small>${esc(p.body)}</div>`;
+    sb.from('community_posts').select('*').eq('community_id', id).order('created_at').limit(100),
+    sb.from('community_members').select('user_id').eq('community_id', id)]);
+  if (error || e1) return fail(error || e1);
+  const adm = c.created_by === me.id;
+  const names = await nameMap([...posts.map(p => p.author), ...(ms || []).map(m => m.user_id), c.created_by]);
+  const post = p => `<div class="bub ${p.author === me.id ? 'me' : ''}"><small>${esc(names[p.author]?.name || 'Developer')}${adm ? ` · <button class="btn btn-link p-0 text-reset" style="font-size:.7rem" data-act="delpost" data-pid="${p.id}" data-id="${id}">remove</button>` : ''}</small>${esc(p.body)}</div>`;
   app.innerHTML = `<div class="d-flex justify-content-between align-items-center mb-2">
     <button class="btn btn-sm btn-outline-secondary" data-act="nav" data-v="communities">Back</button><b>${esc(c.name)}</b>
-    <button class="btn btn-sm btn-outline-danger" data-act="leave" data-id="${id}">Leave</button></div>
+    ${adm ? `<button class="btn btn-sm btn-outline-danger" data-act="delcomm" data-id="${id}">Delete</button>` : `<button class="btn btn-sm btn-outline-danger" data-act="leave" data-id="${id}">Leave</button>`}</div>
+    <div class="small text-secondary mb-2">${esc(c.description)} · Admin: ${esc(names[c.created_by]?.name || 'Developer')}</div>
+    ${adm ? `<details class="cardx"><summary>Manage group</summary><button class="btn btn-sm btn-outline-primary my-2" data-act="editcomm" data-id="${id}" data-n="${esc(c.name)}" data-d="${esc(c.description)}">Rename or edit description</button>
+      ${(ms || []).filter(m => m.user_id !== me.id).map(m => `<div class="d-flex justify-content-between align-items-center py-1"><span>${esc(names[m.user_id]?.name || 'Developer')}</span><button class="btn btn-sm btn-outline-danger" data-act="kick" data-id="${id}" data-uid="${m.user_id}">Remove</button></div>`).join('') || '<div class="small text-secondary">No other members yet.</div>'}</details>` : ''}
     <div class="chat" id="chat">${posts.map(post).join('')}</div>
     <form data-form="post" data-id="${id}" class="d-flex gap-2 mt-2"><input class="form-control" name="body" placeholder="Share something" maxlength="2000" autocomplete="off" required><button class="btn btn-primary">Post</button></form>`;
   const el = $('#chat'); el.scrollTop = el.scrollHeight;
@@ -201,25 +217,6 @@ async function vCommunity(id) {
 }
 
 // ---------- profile ----------
-function vProfile() {
-  const p = profile, gh = (me.identities || []).find(i => i.provider === 'github');
-  app.innerHTML = `<form data-form="profile" class="cardx">
-    <div class="d-flex align-items-center gap-3 mb-3">${avatar(p.display_name || p.username, p.avatar_url)}<div class="flex-fill"><label class="form-label mb-1">Profile picture</label><input class="form-control form-control-sm" type="file" name="pic" accept="image/*"></div></div>
-    <label class="form-label">Display name</label><input class="form-control mb-2" name="display_name" value="${esc(p.display_name)}" maxlength="40">
-    <label class="form-label">Bio</label><textarea class="form-control mb-2" name="bio" rows="2" maxlength="200">${esc(p.bio)}</textarea>
-    <label class="form-label">Skills (comma separated)</label><input class="form-control mb-2" name="skills" value="${esc((p.skills || []).join(', '))}">
-    <label class="form-label">GitHub username</label>
-    <div class="input-group mb-1"><input class="form-control" name="github_username" value="${esc(p.github_username || gh?.identity_data?.user_name || '')}">
-    <button type="button" class="btn btn-outline-primary" data-act="github">Link with GitHub</button></div>
-    <div class="form-text mb-3">${gh ? 'Verified through GitHub sign-in.' : 'Typed usernames are checked against GitHub when you save.'}</div>
-    <div class="form-check form-switch mb-2"><input class="form-check-input" type="checkbox" name="is_anonymous" id="an" ${p.is_anonymous ? 'checked' : ''}>
-    <label class="form-check-label" for="an">Anonymous profile (others see only your alias)</label></div>
-    <input class="form-control mb-3" name="anon_alias" placeholder="Alias, e.g. NightOwl" value="${esc(p.anon_alias)}" maxlength="30">
-    <div class="form-check form-switch mb-3"><input class="form-check-input" type="checkbox" name="share_location" id="loc" ${p.share_location ? 'checked' : ''}>
-    <label class="form-check-label" for="loc">Appear in nearby search (shares your approximate area, about 1 km)</label></div>
-    <button class="btn btn-primary w-100">Save profile</button></form>`;
-}
-
 function getCoords() {
   return new Promise((res, rej) => navigator.geolocation
     ? navigator.geolocation.getCurrentPosition(p => res({ lat: p.coords.latitude, lng: p.coords.longitude }), () => rej(new Error('Location permission denied. Enable it in your browser settings to search nearby.')), { timeout: 10000 })
@@ -232,7 +229,6 @@ const acts = {
   logout: () => sb.auth.signOut(),
   chat: d => go('chat', d.id),
   opencomm: d => go('community', d.id),
-  call: d => startCall(d.id, d.video === '1').catch(e => fail(e)),
   add: async d => { const { error } = await sb.from('friendships').insert({ requester: me.id, addressee: d.id }); error ? fail(error, 'Could not send request') : (toast('Friend request sent'), vDiscover()); },
   accept: async d => { await sb.from('friendships').update({ status: 'accepted' }).eq('id', d.fid); vFriends(); },
   decline: async d => { await sb.from('friendships').delete().eq('id', d.fid); vFriends(); },
@@ -244,13 +240,6 @@ const acts = {
 document.addEventListener('click', e => { const t = e.target.closest('[data-act]'); if (t) acts[t.dataset.act]?.(t.dataset); });
 
 const forms = {
-  auth: async (f, ev) => {
-    const email = f.email.value, password = f.password.value;
-    const { error } = ev.submitter.value === 'up' ? await sb.auth.signUp({ email, password }) : await sb.auth.signInWithPassword({ email, password });
-    if (error) return fail(error);
-    const { data: { session } } = await sb.auth.getSession();
-    session ? boot() : toast('Check your email to confirm, then sign in');
-  },
   setup: async f => {
     const { error } = await sb.from('profiles').insert({ id: me.id, username: f.username.value.trim().toLowerCase(), display_name: f.display_name.value.trim() || null });
     error ? fail(error, error.code === '23505' ? 'That username is taken' : error.message) : boot();
@@ -272,47 +261,17 @@ const forms = {
     if (error) return fail(error); f.reset();
     const el = $('#chat'); el.insertAdjacentHTML('beforeend', `<div class="bub me">${esc(data.body)}</div>`); el.scrollTop = el.scrollHeight;
   },
-  profile: async f => {
-    let gh = f.github_username.value.trim().replace(/^@/, '') || null;
-    if (gh) { try { const r = await fetch('https://api.github.com/users/' + encodeURIComponent(gh)); if (!r.ok) return toast('GitHub user not found'); } catch { /* offline: save anyway */ } }
-    const upd = { display_name: f.display_name.value.trim() || null, bio: f.bio.value.trim(), github_username: gh,
-      skills: f.skills.value.split(',').map(s => s.trim().toLowerCase()).filter(Boolean).slice(0, 12),
-      is_anonymous: f.is_anonymous.checked, anon_alias: f.anon_alias.value.trim() || null, share_location: f.share_location.checked };
-    if (upd.share_location) {
-      try { const c = await getCoords(); upd.lat = Math.round(c.lat * 100) / 100; upd.lng = Math.round(c.lng * 100) / 100; }
-      catch (e) { upd.share_location = false; f.share_location.checked = false; toast(e.message); }
-    } else { upd.lat = null; upd.lng = null; }
-    const file = f.pic?.files?.[0];
-    if (file) {
-      try {
-        const path = `${me.id}/${crypto.randomUUID()}.jpg`;
-        const { error: ue } = await sb.storage.from('avatars').upload(path, await resizeImg(file), { contentType: 'image/jpeg' });
-        if (ue) throw ue;
-        upd.avatar_url = sb.storage.from('avatars').getPublicUrl(path).data.publicUrl;
-      } catch (e) { return fail(e, 'Picture not saved. Run security_and_avatars.sql in Supabase first.'); }
-    }
-    const { data, error } = await sb.from('profiles').update(upd).eq('id', me.id).select().single();
-    error ? fail(error) : (profile = data, toast('Profile saved'));
-  }
+
 };
 document.addEventListener('submit', e => { const f = e.target.closest('[data-form]'); if (!f) return; e.preventDefault(); const b = e.submitter; if (b) b.disabled = true; Promise.resolve(forms[f.dataset.form](f, e)).finally(() => { if (b) b.disabled = false; }); });
 
-// ---------- challenges, playground, leaderboard ----------
+// ---------- home hero and featured communities ----------
 const hue = s => [...s].reduce((a, c) => a + c.charCodeAt(0), 0) % 360;
-const CHALLENGES = [
-  { id: 'sum-even', title: 'Sum the evens', desc: 'Return the sum of all even numbers in an array.', tests: [[[[1,2,3,4]],6],[[[]],0],[[[7,9]],0],[[[2,2,10]],14]] },
-  { id: 'reverse-words', title: 'Reverse the words', desc: 'Reverse word order: "hi dev" becomes "dev hi".', tests: [[['hi dev'],'dev hi'],[['a b c'],'c b a'],[['solo'],'solo']] },
-  { id: 'palindrome', title: 'Palindrome check', desc: 'Return true if the text reads the same both ways, ignoring case and spaces.', tests: [[['Never odd or even'],true],[['code'],false],[['A'],true]] },
-  { id: 'count-unique', title: 'Count unique values', desc: 'Return how many distinct values an array has.', tests: [[[[1,1,2,3,3]],3],[[[]],0],[[['a','a']],1]] },
-  { id: 'anagram', title: 'Anagram pair', desc: 'solve(a, b) returns true if both strings use the same letters.', tests: [[['listen','silent'],true],[['abc','abd'],false],[['aab','aba'],true]] }
-];
-const todaysChallenge = () => CHALLENGES[Math.floor(Date.now() / 864e5) % CHALLENGES.length];
-
 function hero() {
-  const ch = todaysChallenge();
-  return `<div class="hero"><div><small>Daily challenge · +10 points</small><h2>${esc(ch.title)}</h2><p>${esc(ch.desc)}</p>
-    <button class="btn btn-light btn-sm" data-act="nav" data-v="code">Solve it</button></div><div class="orb"></div></div>
-    ${profile && !(profile.skills || []).length ? '<div class="cardx d-flex justify-content-between align-items-center mt-3"><span>Add your skills to get better matches.</span><button class="btn btn-sm btn-primary" data-act="nav" data-v="profile">Add skills</button></div>' : ''}<div class="sec">Featured communities</div><div id="strip" class="strip"></div>`;
+  const nudge = profile && !(profile.skills || []).length ? '<div class="cardx d-flex justify-content-between align-items-center mt-3"><span>Add your skills to get better matches.</span><button class="btn btn-sm btn-primary" data-act="nav" data-v="profile">Add skills</button></div>' : '';
+  return `<div class="hero"><div><small>Creative Playground</small><h2>Build a house in code</h2><p>Make houses, towers and bridges with HTML, CSS and JavaScript, then share them.</p>
+    <button class="btn btn-light btn-sm" data-act="nav" data-v="play">Open the playground</button></div><div class="orb"></div></div>${nudge}
+    <div class="sec">Featured communities</div><div id="strip" class="strip"></div>`;
 }
 async function fillStrip() {
   const { data } = await sb.from('communities').select('*').order('created_at', { ascending: false }).limit(8);
@@ -321,66 +280,385 @@ async function fillStrip() {
     <div class="in"><b>${esc(c.name)}</b><small>${esc(c.description)}</small></div></div>`).join('') || '<div class="text-secondary small">No communities yet. Start one in Groups.</div>';
 }
 
-function runTests(code, ch) {
-  return new Promise(res => {
-    const src = `${code}\nonmessage=()=>{try{postMessage({ok:${JSON.stringify(ch.tests)}.map(([a,e])=>JSON.stringify(solve(...a))===JSON.stringify(e))})}catch(e){postMessage({err:String(e)})}}`;
-    const w = new Worker(URL.createObjectURL(new Blob([src])));
-    const t = setTimeout(() => { w.terminate(); res({ err: 'Timed out. Check for an infinite loop.' }); }, 2000);
-    w.onmessage = e => { clearTimeout(t); w.terminate(); res(e.data); };
-    w.onerror = e => { clearTimeout(t); w.terminate(); res({ err: e.message || 'Code error' }); e.preventDefault(); };
-    w.postMessage(0);
-  });
-}
-
-async function vCode(tab = 'challenge') {
-  const seg = `<div class="seg">${['challenge', 'playground', 'leaderboard'].map(t => `<button class="${t === tab ? 'on' : ''}" data-act="codetab" data-t="${t}">${t[0].toUpperCase() + t.slice(1)}</button>`).join('')}</div>`;
-  if (tab === 'challenge') {
-    const ch = todaysChallenge();
-    const { data } = await sb.from('challenge_solves').select('challenge_id');
-    const done = (data || []).some(s => s.challenge_id === ch.id);
-    app.innerHTML = `${seg}<div class="cardx"><h3>${esc(ch.title)}</h3><p class="mb-1">${esc(ch.desc)}</p>
-      <small class="text-secondary">Write a JavaScript function named <code>solve</code>. ${done ? 'You already solved this one.' : 'Pass every test for +10 points.'}</small></div>
-      <textarea id="code" class="code" spellcheck="false" autocapitalize="off">function solve(input) {\n  \n}</textarea>
-      <button class="btn btn-primary w-100 mt-2" data-act="runch">Run tests</button><div id="res" class="mt-2"></div>`;
-  } else if (tab === 'playground') {
-    app.innerHTML = `${seg}<div class="seg"><button class="on" data-act="pgtab" data-t="html">HTML</button><button data-act="pgtab" data-t="css">CSS</button></div>
-      <textarea id="pgh" class="code" spellcheck="false" autocapitalize="off">&lt;div class="card"&gt;\n  &lt;h1&gt;My home&lt;/h1&gt;\n  &lt;p&gt;Change me, then press Preview.&lt;/p&gt;\n&lt;/div&gt;</textarea>
-      <textarea id="pgc" class="code d-none" spellcheck="false" autocapitalize="off">body{font-family:sans-serif;background:#fdf6ee;display:grid;place-items:center;min-height:100vh;margin:0}\n.card{background:#fff;padding:24px;border-radius:16px;box-shadow:0 8px 30px #0002}\nh1{color:#7C5CFF}</textarea>
-      <button class="btn btn-primary w-100 mt-2" data-act="runpg">Preview</button><iframe id="pg" class="pg" sandbox=""></iframe>`;
-    acts.runpg();
-  } else {
-    const { data, error } = await sb.rpc('leaderboard');
-    if (error) return fail(error, 'Leaderboard needs upgrade.sql run in Supabase');
-    app.innerHTML = seg + ((data || []).map((r, i) => `<div class="cardx d-flex align-items-center gap-3"><b style="width:22px">${i + 1}</b>
-      <div class="av">${esc(r.name[0] || '?')}</div><div class="flex-fill"><b>${esc(r.name)}</b></div><b>${r.points} pts</b></div>`).join('') || '<p class="text-secondary">No scores yet. Solve today\'s challenge to be first.</p>');
-  }
-}
-
 let unread = 0;
 function setUnread(n) { unread = n; document.querySelector('[data-v=friends]')?.classList.toggle('dot', n > 0); }
-async function showPoints() {
-  const { count, error } = await sb.from('challenge_solves').select('*', { count: 'exact', head: true });
-  const el = $('#pts'); if (error || !el) return;
-  el.textContent = '⚡ ' + (count || 0) * 10 + ' pts'; el.classList.remove('d-none');
-}
 Object.assign(acts, {
-  share: () => navigator.clipboard?.writeText(location.href.split('#')[0]).then(() => toast('App link copied')),
-  codetab: d => vCode(d.t),
-  runpg: () => { $('#pg').srcdoc = `<style>${$('#pgc').value}</style>${$('#pgh').value}`; },
-  pgtab: d => { $('#pgh').classList.toggle('d-none', d.t !== 'html'); $('#pgc').classList.toggle('d-none', d.t !== 'css'); document.querySelectorAll('[data-act=pgtab]').forEach(x => x.classList.toggle('on', x.dataset.t === d.t)); },
-  runch: async () => {
-    const ch = todaysChallenge(), out = $('#res');
-    out.innerHTML = '<span class="text-secondary">Running…</span>';
-    const r = await runTests($('#code').value, ch);
-    if (r.err) return out.innerHTML = `<span class="bad">${esc(r.err)}</span>`;
-    const pass = r.ok.filter(Boolean).length;
-    out.innerHTML = r.ok.map((o, i) => `<div class="${o ? 'ok' : 'bad'}">Test ${i + 1}: ${o ? 'passed' : 'failed'}</div>`).join('');
-    if (pass === r.ok.length) {
-      const { error } = await sb.from('challenge_solves').insert({ user_id: me.id, challenge_id: ch.id });
-      toast(error ? 'All tests passed. Points were already counted.' : 'Solved! +10 points'); showPoints();
-    }
+  share: () => navigator.clipboard?.writeText(location.href.split('#')[0]).then(() => toast('App link copied'))
+});
+
+// =====================================================================
+// Creative Playground + premium Profile (added). Needs the SQL section 5-9.
+// =====================================================================
+const imgOk = u => typeof u === 'string' && /^https:\/\//i.test(u);
+const httpOk = u => /^https?:\/\//i.test(u || '');
+const lsGet = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { toast('Browser storage is full or blocked'); } };
+const online = new Set();
+function startPresence() {
+  const ch = sb.channel('presence', { config: { presence: { key: me.id } } });
+  ch.on('presence', { event: 'sync' }, () => { online.clear(); Object.keys(ch.presenceState()).forEach(k => online.add(k)); }).subscribe(s => s === 'SUBSCRIBED' && ch.track({ t: 1 }));
+}
+const dl = (name, data, type) => { const a = document.createElement('a'); a.href = URL.createObjectURL(data instanceof Blob ? data : new Blob([data], { type })); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); };
+
+// ---------- ZIP (store-only writer, no library) ----------
+const crcT = (() => { const t = []; for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+const crc32 = b => { let c = -1; for (const x of b) c = crcT[(c ^ x) & 255] ^ (c >>> 8); return (c ^ -1) >>> 0; };
+function makeZip(files) {
+  const enc = new TextEncoder(), parts = [], cd = []; let off = 0;
+  for (const f of files) {
+    const nb = enc.encode(f.n), db = enc.encode(f.d), c = crc32(db);
+    const h = new DataView(new ArrayBuffer(30)); h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x800, true); h.setUint32(14, c, true); h.setUint32(18, db.length, true); h.setUint32(22, db.length, true); h.setUint16(26, nb.length, true);
+    const e = new DataView(new ArrayBuffer(46)); e.setUint32(0, 0x02014b50, true); e.setUint16(4, 20, true); e.setUint16(6, 20, true); e.setUint16(8, 0x800, true); e.setUint32(16, c, true); e.setUint32(20, db.length, true); e.setUint32(24, db.length, true); e.setUint16(28, nb.length, true); e.setUint32(42, off, true);
+    parts.push(h.buffer, nb, db); cd.push(e.buffer, nb); off += 30 + nb.length + db.length;
+  }
+  const size = cd.reduce((a, b) => a + b.byteLength, 0), end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true); end.setUint32(12, size, true); end.setUint32(16, off, true);
+  return new Blob([...parts, ...cd, end.buffer], { type: 'application/zip' });
+}
+
+// ---------- templates ----------
+const gen = b => {
+  let f = ''; for (let i = 0; i < b.floors; i++) { const g = i === b.floors - 1; f += `    <div class="floor">${'<i class="win"></i>'.repeat(b.win)}${g && b.door ? '<i class="door"></i>' : ''}${!g && b.balc ? '<i class="balc"></i>' : ''}</div>\n`; }
+  const R = { gable: [70, 'polygon(50% 0,100% 100%,0 100%)', 14], hip: [50, 'polygon(20% 0,80% 0,100% 100%,0 100%)', 12], flat: [14, 'none', 6], none: [0, 'none', 0] }[b.roof];
+  return {
+    html: `<div class="scene">\n  <div class="house" title="Click to switch day and night">\n    <div class="roof"></div>\n${f}  </div>\n  <div class="ground"></div>\n</div>`,
+    css: `body{margin:0;min-height:100vh;display:flex;align-items:flex-end;background:${b.bg};transition:background .5s;overflow:hidden;font-family:sans-serif}\nbody.night{background:#0b1030}\n.scene{width:100%;display:flex;flex-direction:column;align-items:center}\n.house{width:${b.w}px;max-width:88vw;filter:drop-shadow(0 ${Math.round(b.sh / 2)}px ${b.sh}px rgba(0,0,0,.45));cursor:pointer}\n.roof{height:${R[0]}px;background:${b.rc};clip-path:${R[1]};margin:0 -${R[2]}px}\n.floor{height:${b.h}px;background:${b.wall};display:flex;justify-content:space-evenly;align-items:center;position:relative;border-top:2px solid #0002;box-sizing:border-box}\n.win{width:32px;height:${Math.min(46, b.h - 30)}px;background:${b.light ? '#ffe27a' : '#9fd3ff'};border:3px solid #fff;box-sizing:border-box${b.light ? ';box-shadow:0 0 16px #ffd34d' : ''};transition:.4s}\nbody.night .win{background:#ffe27a;box-shadow:0 0 18px #ffd34d}\n.door{width:38px;height:64px;background:#7a4a2b;align-self:flex-end;border-radius:4px 4px 0 0}\n.balc{position:absolute;left:8%;right:8%;bottom:0;height:8px;background:#0007}\n.ground{height:44px;width:100%;background:#4c9a4c}`,
+    js: `// Click the building to switch between day and night\ndocument.querySelector('.house').addEventListener('click', () => document.body.classList.toggle('night'));`
+  };
+};
+const B0 = { floors: 1, w: 220, h: 110, wall: '#e8c9a0', roof: 'gable', rc: '#b4533c', bg: '#bfe3f5', win: 2, door: 1, balc: 0, light: 0, sh: 20 };
+const TPL = {
+  'Simple House': () => gen(B0),
+  'Modern Villa': () => gen({ ...B0, floors: 2, w: 320, h: 90, wall: '#f2f2f2', roof: 'flat', rc: '#333', bg: '#ffd9b8', win: 3, balc: 1, light: 1, sh: 30 }),
+  'Two-Storey Building': () => gen({ ...B0, floors: 2, w: 250, h: 100, wall: '#c9d6e8', roof: 'hip', rc: '#4a5a78', win: 3 }),
+  'Skyscraper': () => gen({ ...B0, floors: 10, w: 130, h: 56, wall: '#6b7fa3', roof: 'flat', rc: '#223', bg: '#0f1a33', win: 2, light: 1, sh: 10 }),
+  'Bridge': () => ({
+    html: `<svg viewBox="0 0 400 200" preserveAspectRatio="xMidYMax meet">\n  <rect class="water" y="150" width="400" height="50"/>\n  <rect class="tower" x="90" y="40" width="10" height="115"/><rect class="tower" x="300" y="40" width="10" height="115"/>\n  <path class="cable" d="M0 105 Q45 105 95 40 Q200 120 305 40 Q355 105 400 105"/>\n  <g class="hang"></g>\n  <rect class="deck" y="104" width="400" height="8"/>\n</svg>`,
+    css: `body{margin:0;height:100vh;background:linear-gradient(#9ed0f5,#f6e6d0);display:flex;align-items:flex-end}\nsvg{width:100%;max-height:100vh}\n.water{fill:#2f7fb8;animation:wave 3s ease-in-out infinite alternate}\n.tower{fill:#b03a2e}.deck{fill:#444}.cable{fill:none;stroke:#b03a2e;stroke-width:3}\n.hang line{stroke:#b03a2e;stroke-width:1}\n@keyframes wave{to{transform:translateY(4px)}}\nbody.night{background:linear-gradient(#0b1030,#2c3e6b)}`,
+    js: `// Draw the hanging cables, click to toggle night\nconst g = document.querySelector('.hang');\nfor (let x = 110; x < 300; x += 14) { const t = (x - 95) / 210, y = 40 + 4 * t * (1 - t) * 80; g.insertAdjacentHTML('beforeend', '<line x1="' + x + '" y1="' + y + '" x2="' + x + '" y2="104"/>'); }\ndocument.body.onclick = () => document.body.classList.toggle('night');`
+  }),
+  'Modern Room': () => ({
+    html: `<div class="room">\n  <div class="window"></div><div class="lamp" id="lamp"><i></i></div>\n  <div class="sofa"></div><div class="rug"></div>\n  <div class="floor"></div>\n</div>\n<p>Tap the lamp</p>`,
+    css: `body{margin:0;height:100vh;background:#222;display:grid;place-items:center;font-family:sans-serif;color:#aaa}\n.room{position:relative;width:min(92vw,520px);height:320px;background:#dcd3c6;overflow:hidden;border-radius:10px;transition:filter .4s}\n.room.dim{filter:brightness(.45)}\n.floor{position:absolute;bottom:0;left:0;right:0;height:70px;background:#8a6a4a}\n.window{position:absolute;left:30px;top:40px;width:110px;height:120px;background:linear-gradient(#8ecbff,#d9f0ff);border:6px solid #fff}\n.sofa{position:absolute;left:170px;bottom:60px;width:210px;height:80px;background:#3f5d7a;border-radius:16px 16px 6px 6px}\n.rug{position:absolute;left:150px;bottom:14px;width:250px;height:30px;background:#b5524a;border-radius:50%}\n.lamp{position:absolute;right:40px;bottom:60px;width:8px;height:140px;background:#333;cursor:pointer}\n.lamp i{position:absolute;left:-22px;top:-14px;width:52px;height:34px;background:#ffe27a;border-radius:6px 6px 26px 26px;box-shadow:0 0 40px 14px #ffd34d88;transition:.3s}\n.lamp.off i{background:#777;box-shadow:none}`,
+    js: `const lamp = document.getElementById('lamp'), room = document.querySelector('.room');\nlamp.onclick = () => { lamp.classList.toggle('off'); room.classList.toggle('dim'); };`
+  }),
+  'Tree House': () => ({
+    html: `<div class="scene">\n  <div class="crown"></div><div class="trunk"></div>\n  <div class="hut"><div class="roof"></div><div class="wall"><i></i></div></div>\n  <div class="ladder"></div><div class="ground"></div>\n</div>`,
+    css: `body{margin:0;height:100vh;background:#cfeedd;overflow:hidden}\n.scene{position:relative;height:100%;max-width:520px;margin:auto}\n.trunk{position:absolute;left:50%;bottom:50px;width:56px;height:55%;margin-left:-28px;background:#7a5230;border-radius:8px}\n.crown{position:absolute;left:50%;top:6%;width:300px;height:240px;margin-left:-150px;background:#3f9a4a;border-radius:50%;box-shadow:-70px 40px 0 -20px #358a40,70px 40px 0 -20px #358a40;animation:sway 4s ease-in-out infinite alternate;transform-origin:50% 100%}\n.hut{position:absolute;left:50%;bottom:36%;margin-left:-60px;width:120px}\n.roof{height:44px;background:#b4533c;clip-path:polygon(50% 0,100% 100%,0 100%)}\n.wall{height:60px;background:#e8c9a0;position:relative}.wall i{position:absolute;left:44px;top:14px;width:30px;height:30px;background:#ffe27a;border:3px solid #fff;box-sizing:border-box}\n.ladder{position:absolute;left:50%;bottom:50px;margin-left:46px;width:16px;height:36%;background:repeating-linear-gradient(#a0703a 0 4px,transparent 4px 18px);border:3px solid #a0703a;border-width:0 3px}\n.ground{position:absolute;bottom:0;left:-100vw;right:-100vw;height:50px;background:#4c9a4c}\n@keyframes sway{to{transform:rotate(2deg)}}`,
+    js: `// Click the tree to speed up the breeze\nconst c = document.querySelector('.crown');\nc.onclick = () => { c.style.animationDuration = c.style.animationDuration === '1s' ? '4s' : '1s'; };`
+  }),
+  'Custom Structure': () => ({
+    html: `<div class="tower" id="tower"></div>\n<button id="add">Add a floor</button>`,
+    css: `body{margin:0;min-height:100vh;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:12px;padding-bottom:24px;font-family:sans-serif;background:#eef3ff}\n.tower{display:flex;flex-direction:column-reverse;width:160px}\n.tower div{height:40px;border:2px solid #fff;background:#5b7fd6}\nbutton{padding:8px 16px;border:0;border-radius:8px;background:#222;color:#fff}`,
+    js: `// Build anything you like. This starter adds floors to a tower.\nlet n = 0;\ndocument.getElementById('add').onclick = () => {\n  const f = document.createElement('div');\n  f.style.background = 'hsl(' + (++n * 30) + ' 60% 60%)';\n  document.getElementById('tower').append(f);\n};`
+  })
+};
+const LOOK = ['Coding friends', 'Study partners', 'Project collaborators', 'Open-source contributors'];
+
+// ---------- playground state ----------
+const PG = Object.assign({ s: 'ed', tab: 'html', dev: 'desktop', tpl: 'Simple House', title: 'My first house', id: null, cloudId: null, b: { ...B0 } }, lsGet('cc_pg_draft', {}), { s: 'ed', dev: 'desktop' });
+if (!PG.html && !PG.css && !PG.js) Object.assign(PG, TPL['Simple House']());
+const saveDraft = () => lsSet('cc_pg_draft', { tab: PG.tab, tpl: PG.tpl, title: PG.title, id: PG.id, cloudId: PG.cloudId, html: PG.html, css: PG.css, js: PG.js, b: PG.b });
+const pgDoc = (h, c, j, scripts = true) => `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:"><style>${String(c).replace(/<\/style/gi, '<\\/style')}</style></head><body>${h}${scripts ? `<script>onerror=function(m,s,l){parent.postMessage({ccErr:m+(l?' (line '+l+')':'')},'*')};addEventListener('unhandledrejection',function(e){parent.postMessage({ccErr:String(e.reason)},'*')})<\/script><script>${String(j).replace(/<\/script/gi, '<\\/script')}<\/script>` : ''}</body></html>`;
+const slug = t => (t || 'project').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'project';
+const exportFiles = () => [{ n: 'index.html', d: `<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,initial-scale=1">\n<title>${esc(PG.title)}</title>\n<link rel="stylesheet" href="style.css">\n</head>\n<body>\n${PG.html}\n<script src="script.js"><\/script>\n</body>\n</html>\n` }, { n: 'style.css', d: PG.css }, { n: 'script.js', d: PG.js }];
+const shareUrl = id => `${location.origin}${location.pathname}#p=${id}`;
+
+function pgShow(s) {
+  PG.s = s; app.classList.toggle('wide', s === 'ed');
+  document.querySelectorAll('[data-act=pgs]').forEach(b => b.classList.toggle('on', b.dataset.s === s));
+  ({ ed: pgEditor, mine: pgMine, gal: pgGallery })[s]();
+}
+function vPlay() {
+  app.innerHTML = `<div class="seg"><button data-act="pgs" data-s="ed">Editor</button><button data-act="pgs" data-s="mine">My projects</button><button data-act="pgs" data-s="gal">Made in Playground</button></div><div id="pgbody"></div>`;
+  pgShow(PG.s);
+}
+function pgEditor() {
+  const b = PG.b, rng = (k, l, mn, mx) => `<label class="small">${l}<input type="range" class="form-range" data-b="${k}" min="${mn}" max="${mx}" value="${b[k]}"></label>`, col = (k, l) => `<label class="small d-block">${l}<input type="color" class="form-control form-control-color w-100" data-b="${k}" value="${b[k]}"></label>`, chk = (k, l) => `<label class="small me-3"><input type="checkbox" class="form-check-input" data-b="${k}" ${b[k] ? 'checked' : ''}> ${l}</label>`;
+  $('#pgbody').innerHTML = `<div class="d-flex gap-2 mb-2"><input class="form-control" data-pgtitle value="${esc(PG.title)}" maxlength="60" aria-label="Project name"><select class="form-select w-auto" data-pgtpl aria-label="Template">${Object.keys(TPL).map(k => `<option ${k === PG.tpl ? 'selected' : ''}>${k}</option>`).join('')}</select></div>
+  <div class="d-flex gap-1 flex-wrap mb-2"><button class="btn btn-sm btn-primary" data-act="pgrun">Run</button><button class="btn btn-sm btn-primary" data-act="pgsave">Save</button><button class="btn btn-sm btn-outline-primary" data-act="pgpublish">Publish</button><button class="btn btn-sm btn-outline-secondary" data-act="pgreset">Reset</button><button class="btn btn-sm btn-outline-secondary" data-act="pgclear">Clear</button><button class="btn btn-sm btn-outline-secondary" data-act="pgfs">Fullscreen</button>
+  <select class="form-select form-select-sm w-auto" data-pgexp aria-label="Export"><option value="">Download…</option><option value="html">HTML file</option><option value="css">CSS file</option><option value="js">JS file</option><option value="zip">ZIP (all 3)</option></select><button class="btn btn-sm btn-outline-secondary" data-act="pgbuild">Visual builder</button></div>
+  <div id="pgbuilder" class="cardx" hidden><div class="small text-secondary mb-2">Moving a control rewrites the HTML and CSS below. Your edits in the code editor are kept until you move a control again.</div><div class="row g-2"><div class="col-6 col-md-3">${col('wall', 'Walls')}</div><div class="col-6 col-md-3">${col('rc', 'Roof')}</div><div class="col-6 col-md-3">${col('bg', 'Background')}</div>
+  <div class="col-6 col-md-3"><label class="small">Roof<select class="form-select form-select-sm" data-b="roof">${['gable', 'hip', 'flat', 'none'].map(r => `<option ${b.roof === r ? 'selected' : ''}>${r}</option>`).join('')}</select></label></div>
+  <div class="col-6 col-md-3">${rng('w', 'Width', 100, 380)}</div><div class="col-6 col-md-3">${rng('h', 'Floor height', 60, 150)}</div><div class="col-6 col-md-3">${rng('floors', 'Floors', 1, 12)}</div><div class="col-6 col-md-3">${rng('win', 'Windows per floor', 0, 4)}</div><div class="col-6 col-md-3">${rng('sh', 'Shadow', 0, 60)}</div>
+  <div class="col-12 col-md-9 pt-3">${chk('door', 'Door')}${chk('balc', 'Balconies')}${chk('light', 'Lights on')}</div></div></div>
+  <div class="seg" id="pgtabs">${[['html', 'HTML'], ['css', 'CSS'], ['js', 'JavaScript'], ['prev', 'Preview']].map(([k, l]) => `<button data-act="pgtab" data-t="${k}" class="${k === 'prev' ? 'tprev' : ''}">${l}</button>`).join('')}</div>
+  <div class="pgwrap" id="pgwrap"><div id="pged">${['html', 'css', 'js'].map(k => `<textarea class="code" data-pgcode="${k}" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="${k} code">${esc(PG[k])}</textarea>`).join('')}<div class="symbar" id="pgsym"></div></div>
+  <div class="pgprev" id="pgprev"><div class="d-flex gap-1 mb-2 flex-wrap">${['mobile', 'tablet', 'desktop'].map(d => `<button class="btn btn-sm btn-outline-secondary" data-act="pgdev" data-d="${d}">${d[0].toUpperCase() + d.slice(1)}</button>`).join('')}<button class="btn btn-sm btn-outline-secondary" data-act="pgrun">Refresh</button></div>
+  <div class="pgbox" id="pgbox"><iframe id="pgf" sandbox="allow-scripts" title="Live preview"></iframe></div><div id="pgerr"></div></div></div>`;
+  pgTab(PG.tab); pgDev(PG.dev); pgRun();
+}
+function pgTab(t) {
+  if (t === 'prev' && innerWidth >= 992) t = 'html'; PG.tab = t;
+  document.querySelectorAll('[data-pgcode]').forEach(x => x.hidden = x.dataset.pgcode !== t);
+  document.querySelectorAll('#pgtabs button').forEach(x => x.classList.toggle('on', x.dataset.t === t));
+  const w = $('#pgwrap'); if (w) w.dataset.t = t; pgSyms();
+}
+function pgDev(d) { PG.dev = d; const f = $('#pgf'); if (f) f.style.width = { mobile: '375px', tablet: '768px', desktop: '100%' }[d]; document.querySelectorAll('[data-act=pgdev]').forEach(x => x.classList.toggle('active', x.dataset.d === d)); }
+function pgRun() { const f = $('#pgf'); if (!f) return; $('#pgerr').innerHTML = ''; f.srcdoc = pgDoc(PG.html, PG.css, PG.js); saveDraft(); }
+window.addEventListener('message', e => { const f = $('#pgf') || $('#pgvf'); if (f && e.source === f.contentWindow && typeof e.data?.ccErr === 'string') { const o = $('#pgerr'); if (o) o.innerHTML = `<div class="pgerr">JavaScript error: ${esc(e.data.ccErr.slice(0, 300))}</div>`; } });
+function pgSyncEditors() { document.querySelectorAll('[data-pgcode]').forEach(x => x.value = PG[x.dataset.pgcode]); }
+function pgLoadTpl(name) { Object.assign(PG, TPL[name](), { tpl: name }); pgSyncEditors(); pgRun(); }
+
+// local projects
+const lp = () => lsGet('cc_pg_projects', []);
+function pgMine() {
+  const ps = lp();
+  $('#pgbody').innerHTML = ps.length ? ps.map(p => `<div class="cardx d-flex justify-content-between align-items-center gap-2"><div><b>${esc(p.title)}</b>${p.cloudId ? ' <span class="badge text-bg-success">published</span>' : ''}<div class="small text-secondary">${esc(p.tpl)} · saved ${new Date(p.at).toLocaleDateString()}</div></div>
+  <div class="d-flex gap-1 flex-wrap justify-content-end"><button class="btn btn-sm btn-primary" data-act="pgopenl" data-id="${p.id}">Open</button><button class="btn btn-sm btn-outline-primary" data-act="pgrename" data-id="${p.id}">Rename</button>${p.cloudId ? `<button class="btn btn-sm btn-outline-primary" data-act="pgcopy" data-id="${p.cloudId}">Link</button><button class="btn btn-sm btn-outline-secondary" data-act="pgunpub" data-id="${p.id}">Unpublish</button>` : ''}<button class="btn btn-sm btn-outline-danger" data-act="pgdel" data-id="${p.id}">Delete</button></div></div>`).join('') : '<div class="empty">No saved projects yet.<br>Build something and press Save.<br><button class="btn btn-primary btn-sm mt-2" data-act="pgs" data-s="ed">Open the editor</button></div>';
+}
+async function pgGallery() {
+  $('#pgbody').innerHTML = '<div class="sk"></div><div class="sk"></div>';
+  const [{ data, error }, { data: mine }, { data: fl }] = await Promise.all([sb.from('playground_gallery').select('*').order('created_at', { ascending: false }).limit(30), sb.from('playground_likes').select('project_id').eq('user_id', me.id), sb.from('follows').select('followee').eq('follower', me.id)]);
+  if (error) return fail(error, 'Could not load the gallery. Run the SQL first.');
+  const liked = new Set((mine || []).map(x => x.project_id));
+  $('#pgbody').innerHTML = data.length ? `<div class="row g-3">${data.map(g => `<div class="col-12 col-md-6 col-lg-4"><div class="cardx h-100"><div class="thumb mb-2" data-act="pgopen" data-id="${g.id}" role="button"><iframe sandbox="" tabindex="-1" title="" srcdoc="${esc(pgDoc(g.html, g.css, '', false))}"></iframe></div>
+  <b>${esc(g.title)}</b><div class="small text-secondary mb-2" role="button" data-act="user" data-id="${g.owner}">by ${esc(g.owner_name)}</div><div class="d-flex gap-1"><button class="btn btn-sm ${liked.has(g.id) ? 'btn-primary' : 'btn-outline-primary'}" data-act="pglike" data-id="${g.id}" data-liked="${liked.has(g.id) ? 1 : 0}">♥ ${g.likes}</button><button class="btn btn-sm btn-outline-secondary" data-act="pgopen" data-id="${g.id}">${g.comments} comments</button><button class="btn btn-sm btn-outline-primary" data-act="pgopen" data-id="${g.id}">Open</button></div></div></div>`).join('')}</div>` : '<div class="empty">Nothing published yet.<br>Publish your first build from the editor.</div>';
+}
+async function openShared(id) {
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return go('discover');
+  view = 'play'; PG.s = 'gal'; app.classList.remove('wide'); document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.v === 'play'));
+  app.innerHTML = '<div class="sk"></div><div class="sk"></div>';
+  const { data: g } = await sb.from('playground_gallery').select('*').eq('id', id).maybeSingle();
+  if (!g) { app.innerHTML = '<div class="empty">This project is private or no longer exists.<br><button class="btn btn-primary btn-sm mt-2" data-act="nav" data-v="play">Open the Playground</button></div>'; return; }
+  const [{ data: cm }, { data: lk }, { data: fw }] = await Promise.all([sb.from('playground_comments').select('*').eq('project_id', id).order('created_at').limit(100), sb.from('playground_likes').select('project_id').eq('project_id', id).eq('user_id', me.id), sb.from('follows').select('followee').eq('follower', me.id).eq('followee', g.owner)]);
+  const names = await nameMap((cm || []).map(c => c.author)), liked = !!lk?.length, fol = !!fw?.length; PGV = g;
+  app.innerHTML = `<div class="d-flex justify-content-between align-items-center mb-2"><button class="btn btn-sm btn-outline-secondary" data-act="nav" data-v="play">Back</button><b>${esc(g.title)}</b><span></span></div>
+  <div class="small text-secondary mb-2" role="button" data-act="user" data-id="${g.owner}">by ${esc(g.owner_name)}</div>
+  <div class="pgbox"><iframe id="pgvf" sandbox="allow-scripts" title="Project preview" srcdoc="${esc(pgDoc(g.html, g.css, g.js))}"></iframe></div><div id="pgerr"></div>
+  <div class="d-flex gap-1 flex-wrap my-3"><button class="btn btn-sm ${liked ? 'btn-primary' : 'btn-outline-primary'}" data-act="pglike" data-id="${id}" data-liked="${liked ? 1 : 0}">♥ ${g.likes}</button><button class="btn btn-sm btn-outline-primary" data-act="pgdup">Duplicate to my workspace</button><button class="btn btn-sm btn-outline-primary" data-act="pgcopy" data-id="${id}">Share link</button>${g.owner !== me.id ? `<button class="btn btn-sm ${fol ? 'btn-primary' : 'btn-outline-primary'}" data-act="follow" data-id="${g.owner}" data-on="${fol ? 1 : 0}" data-back="${id}">${fol ? 'Following' : 'Follow creator'}</button>` : ''}</div>
+  <div class="sec">Comments</div>${(cm || []).map(c => `<div class="cardx py-2"><small class="text-secondary" role="button" data-act="user" data-id="${c.author}">${esc(names[c.author]?.name || 'Developer')}</small><div>${esc(c.body)}</div></div>`).join('') || '<p class="text-secondary">No comments yet.</p>'}
+  <form data-form="pgcomment" data-id="${id}" class="d-flex gap-2"><input class="form-control" name="body" maxlength="500" placeholder="Say something kind" required autocomplete="off"><button class="btn btn-primary">Post</button></form>`;
+}
+let PGV = null;
+
+Object.assign(acts, {
+  user: d => go('user', d.id),
+  pgs: d => pgShow(d.s),
+  pgrun: () => pgRun(),
+  pgtab: d => { pgTab(d.t); if (d.t === 'prev') pgRun(); },
+  pgdev: d => pgDev(d.d),
+  pgfs: () => ($('#pgbox')?.requestFullscreen?.() || Promise.reject()).catch(() => toast('Fullscreen is not available on this browser')),
+  pgbuild: () => { const p = $('#pgbuilder'); p.hidden = !p.hidden; },
+  pgreset: () => { pgLoadTpl(PG.tpl); toast('Reset to the ' + PG.tpl + ' template'); },
+  pgclear: () => { if (!confirm('Clear HTML, CSS and JavaScript?')) return; Object.assign(PG, { html: '', css: '', js: '' }); pgSyncEditors(); pgRun(); },
+  pgsave: () => {
+    const ps = lp(), rec = { id: PG.id || 'l' + Date.now(), title: PG.title || 'Untitled', tpl: PG.tpl, html: PG.html, css: PG.css, js: PG.js, cloudId: PG.cloudId, at: Date.now() };
+    PG.id = rec.id; const i = ps.findIndex(p => p.id === rec.id); i < 0 ? ps.unshift(rec) : (ps[i] = rec); lsSet('cc_pg_projects', ps); saveDraft(); toast('Project saved on this device');
+  },
+  pgopenl: d => { const p = lp().find(x => x.id === d.id); if (!p) return; Object.assign(PG, { id: p.id, title: p.title, tpl: p.tpl, html: p.html, css: p.css, js: p.js, cloudId: p.cloudId || null }); saveDraft(); pgShow('ed'); },
+  pgrename: d => { const t = prompt('Project name', lp().find(p => p.id === d.id)?.title || ''); if (!t?.trim()) return; const ps = lp(); ps.find(p => p.id === d.id).title = t.trim().slice(0, 60); lsSet('cc_pg_projects', ps); if (PG.id === d.id) { PG.title = t.trim().slice(0, 60); saveDraft(); } pgMine(); },
+  pgdel: d => { if (!confirm('Delete this project from this device?')) return; lsSet('cc_pg_projects', lp().filter(p => p.id !== d.id)); if (PG.id === d.id) { PG.id = null; saveDraft(); } pgMine(); },
+  pgpublish: async () => {
+    if (!PG.html.trim() && !PG.css.trim() && !PG.js.trim()) return toast('Add some code before publishing');
+    acts.pgsave(); const row = { title: PG.title || 'Untitled', template: PG.tpl, html: PG.html, css: PG.css, js: PG.js, is_public: true, updated_at: new Date().toISOString() };
+    const r = PG.cloudId ? await sb.from('playground_projects').update(row).eq('id', PG.cloudId).select('id').single() : await sb.from('playground_projects').insert({ ...row, owner: me.id }).select('id').single();
+    if (r.error) return fail(r.error, 'Could not publish. Check the project is under 100 KB per file.');
+    PG.cloudId = r.data.id; acts.pgsave(); navigator.clipboard?.writeText(shareUrl(PG.cloudId)).catch(() => {}); toast('Published to Made in Playground. Link copied');
+  },
+  pgunpub: async d => { const p = lp().find(x => x.id === d.id); const { error } = await sb.from('playground_projects').update({ is_public: false }).eq('id', p.cloudId); if (error) return fail(error); const ps = lp(); ps.find(x => x.id === d.id).cloudId = null; lsSet('cc_pg_projects', ps); if (PG.id === d.id) PG.cloudId = null; toast('Project is private again'); pgMine(); },
+  pgcopy: d => navigator.clipboard?.writeText(shareUrl(d.id)).then(() => toast('Project link copied'), () => toast(shareUrl(d.id))),
+  pgopen: d => openShared(d.id),
+  pgdup: () => { Object.assign(PG, { id: null, cloudId: null, title: ('Copy of ' + PGV.title).slice(0, 60), tpl: 'Custom Structure', html: PGV.html, css: PGV.css, js: PGV.js, s: 'ed' }); saveDraft(); toast('Copied to your workspace'); go('play'); },
+  pglike: async d => {
+    const on = d.liked === '1', r = on ? await sb.from('playground_likes').delete().eq('project_id', d.id).eq('user_id', me.id) : await sb.from('playground_likes').insert({ project_id: d.id, user_id: me.id });
+    if (r.error) return fail(r.error); $('#pgvf') ? openShared(d.id) : pgGallery();
+  },
+  follow: async d => {
+    const r = d.on === '1' ? await sb.from('follows').delete().eq('follower', me.id).eq('followee', d.id) : await sb.from('follows').insert({ follower: me.id, followee: d.id });
+    if (r.error) return fail(r.error); toast(d.on === '1' ? 'Unfollowed' : 'Following'); d.back ? openShared(d.back) : go('user', d.id);
+  },
+  pfadd: async d => { const { error } = await sb.from('friendships').insert({ requester: me.id, addressee: d.id }); error ? fail(error, 'Could not send request') : (toast('Friend request sent'), go('user', d.id)); },
+  pfunfriend: async d => { if (!confirm('Remove this friend or request?')) return; const { error } = await sb.from('friendships').delete().eq('id', d.fid); error ? fail(error, 'Could not remove') : go('user', d.id); },
+  pfmsg: d => d.ok === '1' ? go('chat', d.id) : toast('You can message developers once you are friends'),
+  pfanon: async () => { const { error } = await sb.from('profiles').update({ is_anonymous: !profile.is_anonymous }).eq('id', me.id); if (error) return fail(error); profile.is_anonymous = !profile.is_anonymous; toast(profile.is_anonymous ? 'Anonymous mode is on' : 'Your profile is public'); go('profile'); },
+  pfedit: () => go('edit'),
+  pfurl: d => navigator.clipboard?.writeText(`${location.origin}${location.pathname}#u=${d.id}`).then(() => toast('Profile URL copied'), () => toast('Could not copy. Copy the address bar link.')),
+  pfshare: async d => { const url = `${location.origin}${location.pathname}#u=${d.id}`; try { navigator.share ? await navigator.share({ title: 'CoderConnect profile', url }) : (await navigator.clipboard.writeText(url), toast('Profile link copied')); } catch { } }
+});
+Object.assign(forms, {
+  pgcomment: async f => { const { error } = await sb.from('playground_comments').insert({ project_id: f.dataset.id, author: me.id, body: f.body.value.trim() }); error ? fail(error) : openShared(f.dataset.id); },
+  editprofile: async f => {
+    const csv = s => [...new Set(s.split(',').map(x => x.trim()).filter(Boolean))].slice(0, 20);
+    const url = (v, n) => { v = v.trim(); if (v && !httpOk(v)) throw new Error(n + ' must start with https://'); return v || null; };
+    try {
+      const social = {}; ['instagram', 'x', 'linkedin', 'portfolio'].forEach(k => { const v = url(f['s_' + k].value, k); if (v) social[k] = v; });
+      const projects = [0, 1, 2].map(i => ({ title: f['pt' + i].value.trim(), desc: f['pd' + i].value.trim(), stack: csv(f['ps' + i].value), repo: url(f['pr' + i].value, 'Repo link'), demo: url(f['pl' + i].value, 'Demo link') })).filter(p => p.title);
+      const upd = { display_name: f.display_name.value.trim() || null, bio: f.bio.value.trim() || null, location_text: f.location_text.value.trim() || null, intro: f.intro.value.trim() || null, goals: f.goals.value.trim() || null, interests: csv(f.interests.value), skills: csv(f.skills.value), github_username: f.github_username.value.trim().replace(/^@/, '') || null, cover_url: url(f.cover_url.value, 'Cover URL'), social, projects, looking: LOOK.filter((_, i) => f['look' + i].checked) };
+      const file = f.avatar.files[0];
+      if (file) { const blob = await resizeImg(file), path = `${me.id}/avatar.jpg`; const up = await sb.storage.from('avatars').upload(path, blob, { upsert: true, contentType: 'image/jpeg' }); if (up.error) throw up.error; upd.avatar_url = sb.storage.from('avatars').getPublicUrl(path).data.publicUrl + '?v=' + Date.now(); }
+      const { error } = await sb.from('profiles').update(upd).eq('id', me.id); if (error) throw error;
+      Object.assign(profile, upd); toast('Profile saved'); go('profile');
+    } catch (e) { fail(e, e.message); }
+  }
+});
+document.addEventListener('input', e => {
+  const t = e.target;
+  if (t.dataset.pgcode) { PG[t.dataset.pgcode] = t.value; clearTimeout(PG.tm); PG.tm = setTimeout(saveDraft, 400); }
+  else if (t.dataset.pgtitle !== undefined) { PG.title = t.value; saveDraft(); }
+  else if (t.dataset.b) { PG.b[t.dataset.b] = t.type === 'checkbox' ? +t.checked : t.type === 'range' ? +t.value : t.value; clearTimeout(PG.tb); PG.tb = setTimeout(() => { const o = gen(PG.b); PG.html = o.html; PG.css = o.css; PG.js = o.js; PG.tpl = 'Custom Structure'; const s = $('[data-pgtpl]'); if (s) s.value = 'Custom Structure'; pgSyncEditors(); pgRun(); }, 120); }
+});
+document.addEventListener('change', e => {
+  const t = e.target;
+  if (t.dataset.pgtpl !== undefined) { if ((PG.html || PG.css || PG.js) && !confirm('Load this template? It replaces the code in the editors.')) { t.value = PG.tpl; return; } pgLoadTpl(t.value); }
+  else if (t.dataset.chatimg !== undefined) sendChatImage(t);
+  else if (t.dataset.pgexp !== undefined) {
+    const v = t.value; t.value = ''; if (!v) return; const base = slug(PG.title);
+    v === 'zip' ? dl(base + '.zip', makeZip(exportFiles())) : dl({ html: 'index.html', css: 'style.css', js: 'script.js' }[v], v === 'html' ? exportFiles()[0].d : PG[v], 'text/plain');
+  }
+});
+document.addEventListener('keydown', e => { const t = e.target; if (t.dataset?.pgcode && e.key === 'Tab' && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey) { e.preventDefault(); const s = t.selectionStart; t.setRangeText('  ', s, t.selectionEnd, 'end'); t.dispatchEvent(new Event('input', { bubbles: true })); } });
+
+// ---------- profile ----------
+const pfScore = p => { let s = 0; if (imgOk(p.avatar_url)) s += 15; if (p.bio) s += 10; if ((p.skills || []).length >= 3) s += 15; if (p.github_username) s += 10; if (p.intro) s += 10; if (p.goals) s += 5; if ((p.interests || []).length) s += 5; if (Object.values(p.social || {}).some(Boolean)) s += 10; if ((p.projects || []).length) s += 15; if ((p.looking || []).length) s += 5; return Math.min(100, s); };
+const kfmt = n => n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? (n / 1e3).toFixed(1) + 'K' : String(n || 0);
+const chips = (a, c = 'pf-chip') => (a || []).length ? a.map(x => `<span class="${c}">${esc(x)}</span>`).join('') : '<span class="pf-empty">Nothing added yet.</span>';
+const vProfile = () => pfPage(profile, true);
+async function vUser(id) {
+  if (id === me.id) return pfPage(profile, true);
+  const { data, error } = await sb.from('public_profiles').select('*').eq('id', id).maybeSingle();
+  if (error || !data) { app.innerHTML = '<div class="pf"><div class="pfc p-4 text-center"><h3>Profile not found</h3><p>This developer may have left or the link is wrong.</p><button class="pill on" data-act="nav" data-v="discover">Back to Home</button></div></div>'; return; }
+  pfPage(data, false);
+}
+async function pfPage(p, own) {
+  const id = p.id, q = [sb.from('creator_stats').select('*').eq('id', id).maybeSingle(), sb.from('follows').select('follower').eq('followee', id)];
+  if (!own) { q.push(sb.from('friendships').select('*').or(`and(requester.eq.${me.id},addressee.eq.${id}),and(requester.eq.${id},addressee.eq.${me.id})`).maybeSingle()); sb.rpc('bump_profile_views', { p_id: id }).then(() => { }); }
+  const [a, b, c] = await Promise.all(q), st = a.data || {}, fol = (b.data || []).some(x => x.follower === me.id), fr = c?.data, folN = (b.data || []).length;
+  const anon = !!p.is_anonymous, name = own ? (p.display_name || p.username) : p.name, sc = pfScore(p), isOn = online.has(id) || (own);
+  const soc = { ...(p.social || {}) }; if (p.github_username && !soc.github) soc.github = 'https://github.com/' + p.github_username;
+  const L = { github: 'GitHub', instagram: 'Instagram', x: 'X', linkedin: 'LinkedIn', portfolio: 'Portfolio' };
+  const links = Object.keys(L).filter(k => httpOk(soc[k])).map(k => `<a href="${esc(soc[k])}" target="_blank" rel="noopener noreferrer">${L[k]}</a>`).join('');
+  const frOk = fr?.status === 'accepted';
+  const btns = own ? `<button class="pill pri" data-act="pfedit">Edit profile</button><button class="pill ${anon ? 'on' : ''}" data-act="pfanon">${anon ? 'Anonymous on' : 'Go anonymous'}</button><button class="pill" data-act="pfurl" data-id="${id}">Copy URL</button>`
+    : `<button class="pill pri" ${fr ? `data-act="pfunfriend" data-fid="${fr.id}"` : 'data-act="pfadd"'} data-id="${id}">${frOk ? 'Friends · Remove' : fr ? 'Pending · Cancel' : 'Add friend'}</button><button class="pill" data-act="pfmsg" data-id="${id}" data-ok="${frOk ? 1 : 0}">Message</button>${soc.github && httpOk(soc.github) ? `<a class="pill" href="${esc(soc.github)}" target="_blank" rel="noopener noreferrer">GitHub profile</a>` : ''}<button class="pill" data-act="pfshare" data-id="${id}">Share</button><button class="pill" data-act="pfurl" data-id="${id}">Copy URL</button>`;
+  const sk = p.skills || [], pj = p.projects || [];
+  app.innerHTML = `<div class="pf"><section class="pfc"><div class="pfcover">${imgOk(p.cover_url) ? `<img src="${esc(p.cover_url)}" alt="" onerror="this.remove()">` : ''}<div class="pfact">${own ? `<button class="pill ico" data-act="pfshare" data-id="${id}" aria-label="Share profile">⇪</button>` : `<button class="pill ${fol ? 'on' : ''}" data-act="follow" data-id="${id}" data-on="${fol ? 1 : 0}">${fol ? 'Following' : 'Follow +'}</button>`}</div></div>
+  <div class="pfhead"><div class="ring" style="--t:${sc}" data-bs-toggle="tooltip" data-bs-title="Experience score ${sc}%. Based on profile completeness, skills, projects and links." tabindex="0">${avatar(name, p.avatar_url).replace('class="av"', 'class="av pfav"')}<span class="score">${sc}%</span></div>
+  <h1>${esc(name)}</h1><div class="pf-m">${p.username ? '@' + esc(p.username) : '@anonymous'}</div>
+  ${anon ? `<span class="pf-anon">Anonymous profile${own ? ': others see an alias' : ''}</span>` : ''}
+  <p class="pf-bio">${esc(p.bio || (own ? 'Add a short bio in Edit profile.' : 'No bio yet.'))}</p>
+  <div class="pf-m"><span class="pf-dot ${isOn ? 'on' : ''}"></span>${isOn ? 'Online' : 'Offline'}${p.location_text ? ' · ' + esc(p.location_text) : ''} · ${folN} follower${folN === 1 ? '' : 's'}</div>
+  <div class="pfbtns">${btns}</div></div>
+  <div class="pfstats"><div><b>${kfmt(st.likes)}</b><span>Likes</span></div><div><b>${kfmt(st.posts)}</b><span>Posts</span></div><div><b>${kfmt(st.views)}</b><span>Views</span></div></div>
+  ${links ? `<div class="pfsoc">${links}</div>` : ''}</section>
+  <section class="pfc pfsec"><h2>About me</h2><p>${esc(p.intro || (own ? 'Tell people who you are in Edit profile.' : 'No introduction yet.'))}</p><h3>Programming interests</h3><div>${chips(p.interests)}</div><h3>Current goals</h3><p>${esc(p.goals || 'No goals added yet.')}</p></section>
+  <section class="pfc pfsec"><h2>Technical skills</h2><div>${chips(sk, 'pf-chip s')}</div></section>
+  <section class="pfc pfsec"><h2>My projects</h2>${pj.length ? pj.map(x => `<div class="pfproj"><div class="th" style="--h:${hue(x.title || '')}"></div><div><h4>${esc(x.title)}</h4><p>${esc(x.desc)}</p><div class="mb-1">${chips(x.stack)}</div>${httpOk(x.repo) ? `<a href="${esc(x.repo)}" target="_blank" rel="noopener noreferrer">Repository</a>` : ''}${httpOk(x.demo) ? `<a href="${esc(x.demo)}" target="_blank" rel="noopener noreferrer">Live demo</a>` : ''}</div></div>`).join('') : `<span class="pf-empty">No projects yet.${own ? ' Add one in Edit profile.' : ''}</span>`}</section>
+  <section class="pfc pfsec"><h2>Looking for</h2><div>${chips(p.looking)}</div></section>${own ? `<section class="pfc pfsec"><h2>Privacy and account</h2><div class="pfbtns" style="justify-content:flex-start;margin:0"><button class="pill" data-act="legal" data-k="privacy">Privacy Policy</button><button class="pill" data-act="legal" data-k="terms">Terms</button><button class="pill" data-act="pfexport">Download my data</button><button class="pill" style="color:#c0263f" data-act="pfdelete">Delete account</button></div></section>` : ''}</div>`;
+  app.querySelectorAll('[data-bs-toggle=tooltip]').forEach(el => new bootstrap.Tooltip(el));
+}
+function vEditProfile() {
+  const p = profile, pj = p.projects || [], v = x => esc(x ?? ''), j = a => v((a || []).join(', ')), s = p.social || {};
+  app.innerHTML = `<div class="pf"><form data-form="editprofile" class="pfc pfsec"><div class="d-flex justify-content-between align-items-center mb-3"><h2 class="m-0">Edit profile</h2><button type="button" class="pill" data-act="nav" data-v="profile">Cancel</button></div>
+  <label class="form-label">Profile photo (JPG or PNG)</label><input class="form-control mb-3" type="file" name="avatar" accept="image/*">
+  <label class="form-label">Display name</label><input class="form-control mb-3" name="display_name" maxlength="40" value="${v(p.display_name)}">
+  <label class="form-label">Short bio</label><input class="form-control mb-3" name="bio" maxlength="160" value="${v(p.bio)}">
+  <label class="form-label">Location (optional)</label><input class="form-control mb-3" name="location_text" maxlength="60" value="${v(p.location_text)}">
+  <label class="form-label">Cover image URL (https)</label><input class="form-control mb-3" name="cover_url" type="url" value="${v(p.cover_url)}">
+  <label class="form-label">Introduction</label><textarea class="form-control mb-3" name="intro" rows="3" maxlength="600">${v(p.intro)}</textarea>
+  <label class="form-label">Programming interests (comma separated)</label><input class="form-control mb-3" name="interests" value="${j(p.interests)}">
+  <label class="form-label">Current goals</label><textarea class="form-control mb-3" name="goals" rows="2" maxlength="400">${v(p.goals)}</textarea>
+  <label class="form-label">Skills: languages, frameworks, tools (comma separated)</label><input class="form-control mb-3" name="skills" value="${j(p.skills)}">
+  <label class="form-label">GitHub username</label><input class="form-control mb-3" name="github_username" maxlength="39" value="${v(p.github_username)}">
+  ${['instagram', 'x', 'linkedin', 'portfolio'].map(k => `<label class="form-label">${k === 'x' ? 'X (Twitter)' : k[0].toUpperCase() + k.slice(1)} URL</label><input class="form-control mb-3" name="s_${k}" type="url" value="${v(s[k])}">`).join('')}
+  <label class="form-label d-block">Looking for</label><div class="mb-3">${LOOK.map((l, i) => `<label class="me-3"><input type="checkbox" class="form-check-input" name="look${i}" ${(p.looking || []).includes(l) ? 'checked' : ''}> ${l}</label>`).join('')}</div>
+  <h3>Projects (up to 3)</h3>${[0, 1, 2].map(i => `<div class="pfproj d-block"><input class="form-control mb-2" name="pt${i}" placeholder="Project title" maxlength="60" value="${v(pj[i]?.title)}"><input class="form-control mb-2" name="pd${i}" placeholder="Description" maxlength="200" value="${v(pj[i]?.desc)}"><input class="form-control mb-2" name="ps${i}" placeholder="Tech stack (comma separated)" value="${j(pj[i]?.stack)}"><input class="form-control mb-2" name="pr${i}" type="url" placeholder="GitHub repository URL" value="${v(pj[i]?.repo)}"><input class="form-control" name="pl${i}" type="url" placeholder="Live demo URL" value="${v(pj[i]?.demo)}"></div>`).join('')}
+  <button class="pill pri w-100 mt-3">Save changes</button></form></div>`;
+}
+
+// =====================================================================
+// Round 2: legal pages, auth flows, account deletion, chat pictures, group admin, symbol bar
+// =====================================================================
+const LEGAL = {
+  terms: ['Terms of Use', `<p>By creating an account you agree to these terms.</p><ul><li>Be respectful. No harassment, hate, threats, abusive language or adult (18+) content, in messages, pictures, groups, comments or the Playground.</li><li>Only share pictures and code you have the right to share. Do not publish malicious code.</li><li>You are responsible for your account and password.</li><li>We may remove content and suspend accounts that break these rules. Reports are reviewed by the moderators.</li><li>Playground code runs in a sandbox on your device. Other people's projects run in the same sandbox.</li><li>The service is provided as is, and we may change it or these terms. We will tell you about important changes.</li></ul>`],
+  privacy: ['Privacy Policy', `<p>We collect only what the app needs.</p><ul><li><b>What we store:</b> your email, username, the profile details you add, your messages and pictures, community posts, Playground projects you publish, and counts such as profile views.</li><li><b>Who sees what:</b> your email is never shown. Profiles show only the fields you fill in. In anonymous mode other people see only an alias, with no photo, links or location.</li><li><b>Pictures in chats</b> are stored privately and can be opened only by you and the person you sent them to. Location data and other metadata are removed before upload.</li><li><b>Location:</b> used only if you choose "Find developers near me".</li><li><b>No ads, no selling of data.</b></li><li><b>Safety:</b> messages are checked automatically for abusive language, and anyone can report a message or picture.</li><li><b>Your control:</b> you can edit your profile, switch to anonymous mode, download your data and delete your account at any time.</li></ul>`],
+  deletion: ['Account Deletion Policy', `<p>You can delete your account from Profile, then Privacy and account.</p><ul><li>Deleted right away and permanently: your account, profile and photo, messages and pictures you sent or received, friendships, follows, posts, published projects, likes and comments.</li><li>Groups you administer: ownership passes to another member. If nobody else is in the group, it is deleted.</li><li>Safety reports about content may be kept without your identity.</li><li>Backups kept by our hosting provider can hold copies for a short time before they expire.</li><li>This cannot be undone. You must enter your password and confirm to delete.</li></ul>`]
+};
+Object.assign(acts, {
+  legal: d => { $('#legalT').textContent = LEGAL[d.k][0]; $('#legalB').innerHTML = LEGAL[d.k][1]; bootstrap.Modal.getOrCreateInstance($('#legal')).show(); },
+  authmode: d => renderAuth(d.m),
+  report: async d => { if (!confirm('Report this to the moderators?')) return; const { error } = await sb.from('reports').insert({ message_id: String(d.id), reason: 'user report' }); error ? fail(error, 'Could not send report') : toast('Thanks. The moderators will review it.'); },
+  delcomm: async d => {
+    if (!confirm('Delete this group and all of its messages for everyone? This cannot be undone.')) return;
+    const id = +d.id, a = await sb.from('community_posts').delete().eq('community_id', id), b = await sb.from('community_members').delete().eq('community_id', id), c = await sb.from('communities').delete().eq('id', id);
+    const e = a.error || b.error || c.error; e ? fail(e, 'Only the group admin can delete a group') : (toast('Group deleted'), go('communities'));
+  },
+  editcomm: async d => { const n = prompt('Group name', d.n); if (n === null) return; const ds = prompt('Description', d.d); if (ds === null) return; const { error } = await sb.from('communities').update({ name: n.trim(), description: ds.trim() }).eq('id', +d.id); error ? fail(error) : go('community', d.id); },
+  kick: async d => { if (!confirm('Remove this member from the group?')) return; const { error } = await sb.from('community_members').delete().eq('community_id', +d.id).eq('user_id', d.uid); error ? fail(error) : go('community', d.id); },
+  delpost: async d => { const { error } = await sb.from('community_posts').delete().eq('id', d.pid); error ? fail(error) : go('community', d.id); },
+  pgsym: d => {
+    const it = SYM[PG.tab]?.[+d.i], ta = document.querySelector(`[data-pgcode="${PG.tab}"]`); if (!it || !ta) return;
+    ta.focus(); const s = ta.selectionStart; ta.setRangeText(it[1], s, ta.selectionEnd, 'end'); const p = s + it[1].length - it[2]; ta.setSelectionRange(p, p); ta.dispatchEvent(new Event('input', { bubbles: true }));
+  },
+  pfexport: async () => {
+    const q = t => sb.from(t[0]).select('*').or(t[1]);
+    const [pf, fr, po, pj, fo, ms] = await Promise.all([sb.from('profiles').select('*').eq('id', me.id), q(['friendships', `requester.eq.${me.id},addressee.eq.${me.id}`]), sb.from('community_posts').select('*').eq('author', me.id), sb.from('playground_projects').select('*').eq('owner', me.id), q(['follows', `follower.eq.${me.id},followee.eq.${me.id}`]), q(['messages', `sender.eq.${me.id},recipient.eq.${me.id}`])]);
+    dl('my-coderconnect-data.json', JSON.stringify({ exported_at: new Date().toISOString(), email: me.email, profile: pf.data, friendships: fr.data, follows: fo.data, community_posts: po.data, playground_projects: pj.data, messages: ms.data }, null, 2), 'application/json'); toast('Your data was downloaded');
+  },
+  pfdelete: () => {
+    app.innerHTML = `<div class="pf"><form data-form="delacct" class="pfc pfsec"><h2>Delete your account</h2><p>Your profile, messages, pictures, friendships, posts and projects will be permanently deleted. This cannot be undone.</p>
+    <div class="form-check my-3"><input class="form-check-input" type="checkbox" name="agree" id="agree" required><label class="form-check-label small" for="agree">I have read the <button type="button" class="btn btn-link p-0 align-baseline small" data-act="legal" data-k="deletion">Account Deletion Policy</button> and the <button type="button" class="btn btn-link p-0 align-baseline small" data-act="legal" data-k="terms">Terms</button>.</label></div>
+    <label class="form-label">Your password</label><input class="form-control mb-3" type="password" name="password" required autocomplete="current-password">
+    <label class="form-label">Type DELETE to confirm</label><input class="form-control mb-3" name="confirm" pattern="DELETE" required autocomplete="off">
+    <button class="pill" style="background:#c0263f;color:#fff">Delete my account</button> <button type="button" class="pill" data-act="nav" data-v="profile">Cancel</button></form></div>`;
+  }
+});
+Object.assign(forms, {
+  signin: async f => { const { error } = await sb.auth.signInWithPassword({ email: f.email.value.trim(), password: f.password.value }); error ? fail(error) : boot(); },
+  signup: async f => {
+    if (!f.terms.checked) return toast('Please accept the Terms, Privacy Policy and Account Deletion Policy');
+    if (f.password.value !== f.password2.value) return toast('Passwords do not match');
+    const { data, error } = await sb.auth.signUp({ email: f.email.value.trim(), password: f.password.value, options: { emailRedirectTo: location.origin + location.pathname, data: { terms_accepted_at: new Date().toISOString(), terms_version: '2026-12' } } });
+    if (error) return fail(error); data.session ? boot() : (toast('Check your email to confirm, then sign in'), renderAuth('in'));
+  },
+  reset: async f => { await sb.auth.resetPasswordForEmail(f.email.value.trim(), { redirectTo: location.origin + location.pathname }); toast('If that email has an account, a reset link is on its way'); renderAuth('in'); },
+  newpass: async f => {
+    if (f.password.value !== f.password2.value) return toast('Passwords do not match');
+    const { error } = await sb.auth.updateUser({ password: f.password.value }); if (error) return fail(error);
+    recovering = false; history.replaceState(null, '', location.pathname); toast('Password updated'); boot();
+  },
+  delacct: async f => {
+    if (!f.agree.checked || f.confirm.value !== 'DELETE') return toast('Tick the box and type DELETE');
+    try {
+      const v = await sb.auth.signInWithPassword({ email: me.email, password: f.password.value }); if (v.error) throw new Error('That password is not correct');
+      for (const b of ['avatars', 'chat-images']) { const { data: l } = await sb.storage.from(b).list(me.id, { limit: 1000 }); if (l?.length) await sb.storage.from(b).remove(l.map(x => `${me.id}/${x.name}`)); }
+      const { error } = await sb.rpc('delete_my_account'); if (error) throw error;
+      ['cc_pg_draft', 'cc_pg_projects'].forEach(k => localStorage.removeItem(k));
+      await sb.auth.signOut().catch(() => { }); me = profile = null; renderAuth('in'); toast('Your account has been deleted');
+    } catch (e) { fail(e, e.message); }
   }
 });
 
+// ---------- chat pictures ----------
+function shrinkImg(file, max = 1280) {
+  return new Promise((res, rej) => {
+    const img = new Image();
+    img.onload = () => { const k = Math.min(1, max / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(img.src); c.toBlob(b => b ? res(b) : rej(new Error('Image failed')), 'image/jpeg', 0.8); }; // redrawing removes EXIF and GPS data
+    img.onerror = () => rej(new Error('That file is not a valid image')); img.src = URL.createObjectURL(file);
+  });
+}
+async function sendChatImage(input) {
+  const file = input.files[0]; input.value = ''; if (!file || !openChat) return;
+  if (!/^image\/(jpeg|png|webp)$/.test(file.type)) return toast('Only JPG, PNG or WebP pictures');
+  if (file.size > 12e6) return toast('That picture is too large (max 12 MB)');
+  try {
+    toast('Sending picture…'); const blob = await shrinkImg(file), path = `${me.id}/${crypto.randomUUID()}.jpg`;
+    const up = await sb.storage.from('chat-images').upload(path, blob, { contentType: 'image/jpeg' }); if (up.error) throw up.error;
+    const { data, error } = await sb.from('messages').insert({ sender: me.id, recipient: openChat, body: '📷 Photo', image_path: path }).select().single();
+    if (error) { await sb.storage.from('chat-images').remove([path]); throw error; } pushBubble(data);
+  } catch (e) { fail(e, 'Picture not sent'); }
+}
+async function hydrateImgs() {
+  await Promise.all([...document.querySelectorAll('img[data-path]:not([src])')].map(async el => { const { data } = await sb.storage.from('chat-images').createSignedUrl(el.dataset.path, 3600); if (data?.signedUrl) el.src = data.signedUrl; }));
+}
+
+// ---------- Playground symbol bar: [label, text to insert, characters to move the cursor back] ----------
+const SYM = {
+  html: [['<>', '<></>', 3], ['</>', '</>', 0], ['<div>', '<div></div>', 6], ['<h1>', '<h1></h1>', 5], ['<p>', '<p></p>', 4], ['<span>', '<span></span>', 7], ['<button>', '<button></button>', 9], ['<img>', '<img src="" alt="">', 9], ['<a>', '<a href=""></a>', 6], ['class', ' class=""', 1], ['id', ' id=""', 1], ['" "', '""', 1], ['=', '=', 0], ['/', '/', 0], ['<!-- -->', '<!--  -->', 4], ['⇥', '  ', 0]],
+  css: [['{ }', '{\n  \n}', 2], ['{', '{', 0], ['}', '}', 0], [':', ': ', 0], [';', ';', 0], ['.', '.', 0], ['#', '#', 0], ['( )', '()', 1], ['%', '%', 0], ['px', 'px', 0], [',', ',', 0], ['rgb()', 'rgb()', 1], ['var()', 'var(--)', 1], ['calc()', 'calc()', 1], ['@media', '@media (max-width: 600px) {\n  \n}', 2], ['" "', '""', 1], ['⇥', '  ', 0]],
+  js: [['( )', '()', 1], ['{ }', '{}', 1], ['[ ]', '[]', 1], [';', ';', 0], ['=', '=', 0], ['=>', ' => ', 0], ['" "', '""', 1], ["' '", "''", 1], ['` `', '``', 1], ['+', '+', 0], ['-', '-', 0], ['*', '*', 0], ['/', '/', 0], ['!', '!', 0], ['&&', ' && ', 0], ['||', ' || ', 0], ['<', '<', 0], ['>', '>', 0], ['.', '.', 0], [',', ',', 0], ['const', 'const ', 0], ['function', 'function () {\n  \n}', 2], ['if', 'if () {\n  \n}', 2], ['log', 'console.log()', 1], ['query', 'document.querySelector("")', 2], ['click', '.addEventListener("click", () => {\n  \n})', 3], ['⇥', '  ', 0]]
+};
+function pgSyms() { const el = $('#pgsym'); if (!el) return; const a = SYM[PG.tab]; el.hidden = !a; if (a) el.innerHTML = a.map((x, i) => `<button type="button" data-act="pgsym" data-i="${i}" aria-label="Insert ${esc(x[0])}">${esc(x[0])}</button>`).join(''); }
+document.addEventListener('mousedown', e => { if (e.target.closest('.symbar')) e.preventDefault(); }); // keep the keyboard open while tapping symbols
 
 boot();
