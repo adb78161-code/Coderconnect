@@ -113,6 +113,35 @@ body.pf-on{background:#f4f5f7;--bs-body-color:#15171c}
 .chatimg{max-width:100%;max-height:280px;border-radius:10px;display:block;background:#0003;min-height:60px;min-width:90px}
 .btn-link{color:#BDB0FF}
 body.pf-on .btn-link{color:#4f46e5}
+
+/* ---- Round 3: feed, picture viewer, photo adjuster ---- */
+.modal-content{color:var(--tx)}
+.fmut{color:var(--mut)}.pf .fmut{color:#6b7280}
+.fpost{background:var(--s1);border-radius:14px;padding:12px 14px;margin-bottom:10px;box-shadow:0 0 0 1px #ffffff10}
+.pf .fpost{background:#f8f9fb;box-shadow:none}
+.fbody{white-space:pre-wrap;word-wrap:break-word;overflow-wrap:anywhere;margin-bottom:6px}
+.postimg{display:block;width:100%;max-height:420px;object-fit:cover;border-radius:12px;background:#0003;min-height:80px;cursor:zoom-in}
+.chatimg{cursor:zoom-in}
+.pthumb{width:64px;height:64px;object-fit:cover;border-radius:10px}
+.fact{border:0;background:transparent;color:var(--mut);padding:6px 10px;border-radius:99px;font-size:.85rem;font-weight:600}
+.fact:hover{background:#ffffff14}.fact.on{color:var(--pink)}
+.pf .fact{color:#6b7280}.pf .fact:hover{background:#0000000d}.pf .fact.on{color:#e0357f}
+.pfstats{grid-template-columns:repeat(4,1fr)}
+.pfstats [data-act]{cursor:pointer}
+.avbig{width:84px;height:84px;font-size:2rem;flex:none}
+#lb{position:fixed;inset:0;z-index:3000;background:#000000ee;display:flex;flex-direction:column}
+#lb[hidden]{display:none}
+.lbbar{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;padding:calc(10px + env(safe-area-inset-top)) 10px 10px}
+.lbbar button{border:0;border-radius:10px;background:#ffffff26;color:#fff;padding:9px 16px;font-weight:700;min-width:44px}
+.lbbar button[data-lb=del]{background:#c0263f}
+.lbbar button[hidden]{display:none}
+.lbstage{flex:1;display:grid;place-items:center;overflow:hidden;touch-action:none;min-height:0}
+.lbstage img{max-width:100%;max-height:calc(100dvh - 90px);transform-origin:center;user-select:none;-webkit-user-drag:none}
+.cropov{position:fixed;inset:0;z-index:3100;background:#000000cc;display:grid;place-items:center;padding:16px}
+.cropcard{background:var(--s1);color:var(--tx);border-radius:18px;padding:18px;max-width:360px;width:100%;display:flex;flex-direction:column;align-items:center}
+.cropcard .d-flex,.cropcard .form-range{width:100%}
+.cropbox{position:relative;overflow:hidden;border-radius:50%;background:#000;touch-action:none;cursor:grab;box-shadow:0 0 0 3px var(--vio)}
+.cropbox img{position:absolute;max-width:none;user-select:none;-webkit-user-drag:none}
 </style>
 </head>
 <body>
