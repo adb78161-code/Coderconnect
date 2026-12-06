@@ -16,8 +16,17 @@ let me = null, profile = null, view = 'discover', openChat = null, postChan = nu
 async function nameMap(ids) {
   ids = [...new Set(ids)];
   if (!ids.length) return {};
-  const { data } = await sb.from('public_profiles').select('id,name,username').in('id', ids);
+  const { data } = await sb.from('public_profiles').select('id,name,username,avatar_url').in('id', ids);
   return Object.fromEntries((data || []).map(p => [p.id, p]));
+}
+const avatar = (name, url) => url ? `<div class="av"><img src="${esc(url)}" alt=""></div>` : `<div class="av">${esc((name || '?')[0])}</div>`;
+function resizeImg(file) {
+  return new Promise((res, rej) => {
+    const img = new Image();
+    img.onload = () => { const s = Math.min(img.width, img.height), c = document.createElement('canvas'); c.width = c.height = 256; c.getContext('2d').drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, 256, 256); URL.revokeObjectURL(img.src); c.toBlob(b => b ? res(b) : rej(new Error('Image failed')), 'image/jpeg', 0.8); };
+    img.onerror = () => rej(new Error('That file is not a valid image'));
+    img.src = URL.createObjectURL(file);
+  });
 }
 const skillTags = a => (a || []).map(s => `<span class="skill">${esc(s)}</span>`).join('');
 const time = t => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
@@ -93,7 +102,7 @@ async function vDiscover(opts = {}) {
     const btn = !f ? `<button class="btn btn-sm btn-primary" data-act="add" data-id="${p.id}">Add friend</button>`
       : `<span class="badge text-bg-light border">${f.status === 'accepted' ? 'Friends' : 'Pending'}</span>`;
     return `<div class="cardx"><div class="d-flex justify-content-between align-items-start">
-      <div class="d-flex gap-2 align-items-center"><div class="av">${esc(p.name[0] || '?')}</div><div><b>${esc(p.name)}</b> ${p.is_anonymous ? '<span class="badge text-bg-secondary">anonymous</span>' : ''}
+      <div class="d-flex gap-2 align-items-center">${avatar(p.name, p.avatar_url)}<div><b>${esc(p.name)}</b> ${p.is_anonymous ? '<span class="badge text-bg-secondary">anonymous</span>' : ''}
       <div class="small text-secondary">${p.username ? '@' + esc(p.username) : ''}${p.github_username ? ' · github.com/' + esc(p.github_username) : ''}${p.distance_km != null ? ' · ~' + p.distance_km + ' km away' : ''}</div></div></div>${btn}</div>
       ${p.bio ? `<p class="my-2">${esc(p.bio)}</p>` : ''}<div>${skillTags(p.skills)}</div></div>`;
   }).join('') : '<div class="empty">No developers found yet.<br>Try another skill, or invite a friend.<br><button class="btn btn-outline-primary btn-sm mt-2" data-act="share">Copy app link</button></div>';
@@ -111,11 +120,11 @@ async function vFriends() {
   const friends = fs.filter(f => f.status === 'accepted');
   const nm = id => esc(names[id]?.name || 'Developer');
   app.innerHTML = `<h3>Requests</h3>${incoming.length ? incoming.map(f => `<div class="cardx d-flex justify-content-between align-items-center">
-      <div class="d-flex align-items-center gap-2"><div class="av">${nm(f.requester)[0]}</div><b>${nm(f.requester)}</b></div><div class="d-flex gap-1"><button class="btn btn-sm btn-primary" data-act="accept" data-fid="${f.id}">Accept</button>
+      <div class="d-flex align-items-center gap-2">${avatar(names[f.requester]?.name, names[f.requester]?.avatar_url)}<b>${nm(f.requester)}</b></div><div class="d-flex gap-1"><button class="btn btn-sm btn-primary" data-act="accept" data-fid="${f.id}">Accept</button>
       <button class="btn btn-sm btn-outline-secondary" data-act="decline" data-fid="${f.id}">Decline</button></div></div>`).join('') : '<p class="text-secondary">No pending requests.</p>'}
     ${sent.length ? `<p class="small text-secondary">Waiting on: ${sent.map(f => nm(other(f))).join(', ')}</p>` : ''}
     <h3 class="mt-3">Friends</h3>${friends.length ? friends.map(f => { const id = other(f); return `<div class="cardx d-flex justify-content-between align-items-center">
-      <div class="d-flex align-items-center gap-2"><div class="av">${nm(id)[0]}</div><b>${nm(id)}</b></div><div class="d-flex gap-1">
+      <div class="d-flex align-items-center gap-2">${avatar(names[id]?.name, names[id]?.avatar_url)}<b>${nm(id)}</b></div><div class="d-flex gap-1">
       <button class="btn btn-sm btn-primary" data-act="chat" data-id="${id}">Message</button>
       <button class="btn btn-sm btn-outline-primary" data-act="call" data-id="${id}" data-video="0">Voice</button>
       <button class="btn btn-sm btn-outline-primary" data-act="call" data-id="${id}" data-video="1">Video</button></div></div>`; }).join('') : '<div class="empty">No friends yet.<br><button class="btn btn-primary btn-sm mt-2" data-act="nav" data-v="discover">Find developers</button></div>'}`;
@@ -195,6 +204,7 @@ async function vCommunity(id) {
 function vProfile() {
   const p = profile, gh = (me.identities || []).find(i => i.provider === 'github');
   app.innerHTML = `<form data-form="profile" class="cardx">
+    <div class="d-flex align-items-center gap-3 mb-3">${avatar(p.display_name || p.username, p.avatar_url)}<div class="flex-fill"><label class="form-label mb-1">Profile picture</label><input class="form-control form-control-sm" type="file" name="pic" accept="image/*"></div></div>
     <label class="form-label">Display name</label><input class="form-control mb-2" name="display_name" value="${esc(p.display_name)}" maxlength="40">
     <label class="form-label">Bio</label><textarea class="form-control mb-2" name="bio" rows="2" maxlength="200">${esc(p.bio)}</textarea>
     <label class="form-label">Skills (comma separated)</label><input class="form-control mb-2" name="skills" value="${esc((p.skills || []).join(', '))}">
@@ -272,6 +282,15 @@ const forms = {
       try { const c = await getCoords(); upd.lat = Math.round(c.lat * 100) / 100; upd.lng = Math.round(c.lng * 100) / 100; }
       catch (e) { upd.share_location = false; f.share_location.checked = false; toast(e.message); }
     } else { upd.lat = null; upd.lng = null; }
+    const file = f.pic?.files?.[0];
+    if (file) {
+      try {
+        const path = `${me.id}/${crypto.randomUUID()}.jpg`;
+        const { error: ue } = await sb.storage.from('avatars').upload(path, await resizeImg(file), { contentType: 'image/jpeg' });
+        if (ue) throw ue;
+        upd.avatar_url = sb.storage.from('avatars').getPublicUrl(path).data.publicUrl;
+      } catch (e) { return fail(e, 'Picture not saved. Run security_and_avatars.sql in Supabase first.'); }
+    }
     const { data, error } = await sb.from('profiles').update(upd).eq('id', me.id).select().single();
     error ? fail(error) : (profile = data, toast('Profile saved'));
   }
@@ -324,8 +343,11 @@ async function vCode(tab = 'challenge') {
       <textarea id="code" class="code" spellcheck="false" autocapitalize="off">function solve(input) {\n  \n}</textarea>
       <button class="btn btn-primary w-100 mt-2" data-act="runch">Run tests</button><div id="res" class="mt-2"></div>`;
   } else if (tab === 'playground') {
-    app.innerHTML = `${seg}<textarea id="pgcode" class="code" spellcheck="false" autocapitalize="off"><h1>Hello, dev</h1>\n<script>\n  document.body.append(' Edit me and press Run.')\n<\/script></textarea>
-      <button class="btn btn-primary w-100 mt-2" data-act="runpg">Run</button><iframe id="pg" class="pg" sandbox="allow-scripts"></iframe>`;
+    app.innerHTML = `${seg}<div class="seg"><button class="on" data-act="pgtab" data-t="html">HTML</button><button data-act="pgtab" data-t="css">CSS</button></div>
+      <textarea id="pgh" class="code" spellcheck="false" autocapitalize="off">&lt;div class="card"&gt;\n  &lt;h1&gt;My home&lt;/h1&gt;\n  &lt;p&gt;Change me, then press Preview.&lt;/p&gt;\n&lt;/div&gt;</textarea>
+      <textarea id="pgc" class="code d-none" spellcheck="false" autocapitalize="off">body{font-family:sans-serif;background:#fdf6ee;display:grid;place-items:center;min-height:100vh;margin:0}\n.card{background:#fff;padding:24px;border-radius:16px;box-shadow:0 8px 30px #0002}\nh1{color:#7C5CFF}</textarea>
+      <button class="btn btn-primary w-100 mt-2" data-act="runpg">Preview</button><iframe id="pg" class="pg" sandbox=""></iframe>`;
+    acts.runpg();
   } else {
     const { data, error } = await sb.rpc('leaderboard');
     if (error) return fail(error, 'Leaderboard needs upgrade.sql run in Supabase');
@@ -344,7 +366,8 @@ async function showPoints() {
 Object.assign(acts, {
   share: () => navigator.clipboard?.writeText(location.href.split('#')[0]).then(() => toast('App link copied')),
   codetab: d => vCode(d.t),
-  runpg: () => { $('#pg').srcdoc = $('#pgcode').value; },
+  runpg: () => { $('#pg').srcdoc = `<style>${$('#pgc').value}</style>${$('#pgh').value}`; },
+  pgtab: d => { $('#pgh').classList.toggle('d-none', d.t !== 'html'); $('#pgc').classList.toggle('d-none', d.t !== 'css'); document.querySelectorAll('[data-act=pgtab]').forEach(x => x.classList.toggle('on', x.dataset.t === d.t)); },
   runch: async () => {
     const ch = todaysChallenge(), out = $('#res');
     out.innerHTML = '<span class="text-secondary">Running…</span>';
