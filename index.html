@@ -67,13 +67,12 @@ main.wide{max-width:1100px}
 .pgbox{background:#fff;border-radius:12px;overflow:auto;display:flex;justify-content:center;height:340px}.pgbox iframe{border:0;width:100%;height:100%;background:#fff}.pgbox:fullscreen{border-radius:0}
 .pgerr{margin-top:8px;padding:10px 12px;border-radius:10px;background:#4a1830;color:#FFB4C6;font:13px ui-monospace,monospace;word-break:break-word}
 .thumb{height:150px;overflow:hidden;border-radius:10px;background:#fff}.thumb iframe{width:400%;height:600px;border:0;transform:scale(.25);transform-origin:0 0;pointer-events:none}
-@media(max-width:991px){.code{min-height:max(300px,calc(100dvh - 440px))}.pgbox{height:max(340px,calc(100dvh - 330px))}}
-@media(min-width:992px){.pgwrap{display:grid;grid-template-columns:1fr 1fr;gap:14px}.pgprev{display:block!important}.tprev{display:none}.code{min-height:480px}.pgbox{height:480px}}
+
 
 /* ---- Playground additions ---- */
-.pgprev{display:none}.pgwrap[data-t=prev] .pgprev{display:block}.pgwrap[data-t=prev] #pged{display:none}
+
 .pgbox iframe{max-width:100%;margin:0 auto;display:block}
-@media(min-width:992px){.pgwrap #pged{display:block!important}}
+
 #pgtabs{overflow-x:auto}
 /* ---- Profile page (light card theme) ---- */
 @property --p{syntax:'<number>';inherits:true;initial-value:0}
@@ -213,11 +212,25 @@ kbd{background:var(--s2);color:var(--tx);border-radius:6px;padding:2px 8px;font-
 [data-ui=neon] .hero{background:linear-gradient(120deg,#ff2bd6,#6a3dff 60%,#00f0ff)}
 [data-ui=neon] .cmdcard{box-shadow:0 0 0 1px #00f0ff66,0 0 40px #00f0ff33}
 </style>
+<style id="r5">
+[data-ui=neon] body::before{content:"";position:fixed;inset:-20%;z-index:-1;pointer-events:none;background:radial-gradient(40% 35% at 25% 30%,#ff2bd626,transparent),radial-gradient(35% 30% at 75% 65%,#00f0ff22,transparent),radial-gradient(30% 30% at 55% 15%,#8a63ff22,transparent);animation:aurora 22s ease-in-out infinite alternate}
+@keyframes aurora{from{transform:translate3d(-3%,-2%,0) rotate(0)}to{transform:translate3d(3%,3%,0) rotate(8deg)}}
+@media(prefers-reduced-motion:reduce){[data-ui=neon] body::before{animation:none}}
+
+.colchat{max-height:150px;overflow-y:auto;background:#0000002e;border-radius:10px;padding:8px;font-size:.88rem}.colmsg{margin-bottom:3px;overflow-wrap:anywhere}.colmsg b{color:var(--teal)}.colmsg.me b{color:var(--pink)}
+/* Playground: preview on top, HTML/CSS/JS tabs and editor below */
+.pgwrap{display:flex;flex-direction:column;gap:8px}
+.pgprev{display:block!important;margin:0}
+.pgbox{height:clamp(190px,34dvh,420px)}
+.pgwrap #pgtabs{margin:0}
+.code{min-height:clamp(220px,calc(100dvh - 620px),520px)}
+@media(min-width:992px){.pgbox{height:clamp(300px,42dvh,520px)}.code{min-height:clamp(260px,calc(100dvh - 700px),520px)}}
+</style>
 </head>
 <body>
 <header class="d-flex justify-content-between align-items-center">
   <div class="brand">Coder<span>Connect</span></div>
-  <div class="d-flex align-items-center gap-1"><button id="cmdbtn" class="btn btn-sm btn-outline-primary" data-act="cmd" aria-label="Open commands">Commands</button><button class="btn btn-sm btn-outline-primary" data-act="theme" aria-label="Switch theme">Theme</button><button id="out" class="btn btn-sm btn-outline-primary d-none" data-act="logout">Sign out</button></div>
+  <div class="d-flex align-items-center gap-1"><button id="instbtn" class="btn btn-sm btn-primary d-none" data-act="install" aria-label="Install the app">Install app</button><button id="cmdbtn" class="btn btn-sm btn-outline-primary" data-act="cmd" aria-label="Open commands">Commands</button><button class="btn btn-sm btn-outline-primary" data-act="theme" aria-label="Switch theme">Theme</button><button id="out" class="btn btn-sm btn-outline-primary d-none" data-act="logout">Sign out</button></div>
 </header>
 <main id="app"></main>
 <nav class="bottom d-none" id="nav">
