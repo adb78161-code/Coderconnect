@@ -16,7 +16,8 @@
 <style>
 :root{--bg:#14112B;--s1:#221D4A;--s2:#2D2760;--tx:#EDEAFF;--mut:#9C95CF;--pink:#F0529C;--teal:#2BC4C4;--vio:#7C5CFF;
 --bs-body-bg:var(--bg);--bs-body-color:var(--tx);--bs-secondary-color:var(--mut);--bs-primary:#7C5CFF;--bs-primary-rgb:124,92,255;--bs-border-color:#ffffff1a}
-body{font-family:system-ui,sans-serif;padding-bottom:calc(68px + env(safe-area-inset-bottom));background:radial-gradient(900px 400px at 85% -10%,#3b2a8a55,transparent),var(--bg)}
+html{background:var(--bg);min-height:100%}
+body{min-height:100dvh;background-repeat:no-repeat!important;background-attachment:fixed!important;font-family:system-ui,sans-serif;padding-bottom:calc(68px + env(safe-area-inset-bottom));background:radial-gradient(900px 400px at 85% -10%,#3b2a8a55,transparent),var(--bg)}
 h1,h2,h3,.brand,.sec{font-family:'Bricolage Grotesque',system-ui,sans-serif}
 .btn-primary{--bs-btn-bg:var(--vio);--bs-btn-border-color:var(--vio);--bs-btn-hover-bg:#6A49F0;--bs-btn-hover-border-color:#6A49F0;--bs-btn-active-bg:#5A3BE0}
 .btn-outline-primary{--bs-btn-color:#BDB0FF;--bs-btn-border-color:#7C5CFF88;--bs-btn-hover-bg:var(--vio);--bs-btn-hover-border-color:var(--vio)}
@@ -66,6 +67,7 @@ main.wide{max-width:1100px}
 .pgbox{background:#fff;border-radius:12px;overflow:auto;display:flex;justify-content:center;height:340px}.pgbox iframe{border:0;width:100%;height:100%;background:#fff}.pgbox:fullscreen{border-radius:0}
 .pgerr{margin-top:8px;padding:10px 12px;border-radius:10px;background:#4a1830;color:#FFB4C6;font:13px ui-monospace,monospace;word-break:break-word}
 .thumb{height:150px;overflow:hidden;border-radius:10px;background:#fff}.thumb iframe{width:400%;height:600px;border:0;transform:scale(.25);transform-origin:0 0;pointer-events:none}
+@media(max-width:991px){.code{min-height:max(300px,calc(100dvh - 440px))}.pgbox{height:max(340px,calc(100dvh - 330px))}}
 @media(min-width:992px){.pgwrap{display:grid;grid-template-columns:1fr 1fr;gap:14px}.pgprev{display:block!important}.tprev{display:none}.code{min-height:480px}.pgbox{height:480px}}
 
 /* ---- Playground additions ---- */
