@@ -110,7 +110,9 @@ async function vDiscover(opts = {}) {
 function subscribeMessages() {
   if (msgChan) return;
   msgChan = sb.channel('inbox').on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter: `recipient=eq.${me.id}` }, p => {
-    if (view === 'chat' && openChat === p.new.sender) pushBubble(p.new); else { toast('New message received'); setUnread(unread + 1); }
+    const inv = /#c=([a-z0-9]{8})\b/.exec(p.new.body || '');
+    if (inv && Date.now() - new Date(p.new.created_at).getTime() < 10 * 60e3) { showInvite(p.new.sender, inv[1]); if (!(view === 'chat' && openChat === p.new.sender)) setUnread(unread + 1); }
+    if (view === 'chat' && openChat === p.new.sender) pushBubble(p.new); else if (!inv) { toast('New message received'); setUnread(unread + 1); }
   }).on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'friendships', filter: `addressee=eq.${me.id}` }, () => { toast('New friend request'); setUnread(unread + 1); })
     .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'messages' }, p => { const id = p.old?.id; if (id != null) document.querySelector(`[data-mid="${CSS.escape(String(id))}"]`)?.remove(); }).subscribe();
 }
@@ -340,6 +342,7 @@ function vPlay() {
   app.innerHTML = `<div class="seg"><button data-act="pgs" data-s="ed">Editor</button><button data-act="pgs" data-s="mine">My projects</button><button data-act="pgs" data-s="gal">Made in Playground</button><button data-act="pgs" data-s="tools">Tools</button></div><div id="pgbody"></div>`;
   pgShow(PG.s);
 }
+PG.auto = lsGet('cc_pg_auto', true) !== false;
 function pgEditor() {
   const b = PG.b, rng = (k, l, mn, mx) => `<label class="small">${l}<input type="range" class="form-range" data-b="${k}" min="${mn}" max="${mx}" value="${b[k]}"></label>`, col = (k, l) => `<label class="small d-block">${l}<input type="color" class="form-control form-control-color w-100" data-b="${k}" value="${b[k]}"></label>`, chk = (k, l) => `<label class="small me-3"><input type="checkbox" class="form-check-input" data-b="${k}" ${b[k] ? 'checked' : ''}> ${l}</label>`;
   $('#pgbody').innerHTML = `<div class="d-flex gap-2 mb-2"><input class="form-control" data-pgtitle value="${esc(PG.title)}" maxlength="60" aria-label="Project name"><select class="form-select w-auto" data-pgtpl aria-label="Template">${[['Tiny starters', Object.keys(TINY)], ['Bigger builds', Object.keys(TPL).filter(k => !(k in TINY))]].map(([g, a]) => `<optgroup label="${g}">${a.map(k => `<option ${k === PG.tpl ? 'selected' : ''}>${k}</option>`).join('')}</optgroup>`).join('')}</select></div>
@@ -350,14 +353,15 @@ function pgEditor() {
   <div class="col-6 col-md-3"><label class="small">Roof<select class="form-select form-select-sm" data-b="roof">${['gable', 'hip', 'flat', 'none'].map(r => `<option ${b.roof === r ? 'selected' : ''}>${r}</option>`).join('')}</select></label></div>
   <div class="col-6 col-md-3">${rng('w', 'Width', 100, 380)}</div><div class="col-6 col-md-3">${rng('h', 'Floor height', 60, 150)}</div><div class="col-6 col-md-3">${rng('floors', 'Floors', 1, 12)}</div><div class="col-6 col-md-3">${rng('win', 'Windows per floor', 0, 4)}</div><div class="col-6 col-md-3">${rng('sh', 'Shadow', 0, 60)}</div>
   <div class="col-12 col-md-9 pt-3">${chk('door', 'Door')}${chk('balc', 'Balconies')}${chk('light', 'Lights on')}</div></div></div>
-  <div class="seg" id="pgtabs">${[['html', 'HTML'], ['css', 'CSS'], ['js', 'JavaScript'], ['prev', 'Preview']].map(([k, l]) => `<button data-act="pgtab" data-t="${k}" class="${k === 'prev' ? 'tprev' : ''}">${l}</button>`).join('')}</div>
-  <div class="pgwrap" id="pgwrap"><div id="pged">${['html', 'css', 'js'].map(k => `<textarea class="code" data-pgcode="${k}" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="${k} code">${esc(PG[k])}</textarea>`).join('')}<div class="symbar" id="pgsym"></div></div>
-  <div class="pgprev" id="pgprev"><div class="d-flex gap-1 mb-2 flex-wrap">${['mobile', 'tablet', 'desktop'].map(d => `<button class="btn btn-sm btn-outline-secondary" data-act="pgdev" data-d="${d}">${d[0].toUpperCase() + d.slice(1)}</button>`).join('')}<button class="btn btn-sm btn-outline-secondary" data-act="pgrun">Refresh</button></div>
-  <div class="pgbox" id="pgbox"><iframe id="pgf" sandbox="allow-scripts" title="Live preview"></iframe></div><div id="pgerr"></div></div></div>`;
-  pgTab(PG.tab); pgDev(PG.dev); pgRun();
+  <div class="pgwrap" id="pgwrap"><div class="pgprev" id="pgprev"><div class="d-flex gap-1 mb-2 flex-wrap">${['mobile', 'tablet', 'desktop'].map(d => `<button class="btn btn-sm btn-outline-secondary" data-act="pgdev" data-d="${d}">${d[0].toUpperCase() + d.slice(1)}</button>`).join('')}<button class="btn btn-sm btn-outline-secondary" data-act="pgrun">Refresh</button><button class="btn btn-sm btn-outline-secondary" data-act="pgauto" id="pgautob"></button></div>
+  <div class="pgbox" id="pgbox"><iframe id="pgf" sandbox="allow-scripts" title="Live preview"></iframe></div><div id="pgerr"></div></div>
+  <div class="seg" id="pgtabs">${[['html', 'HTML'], ['css', 'CSS'], ['js', 'JavaScript']].map(([k, l]) => `<button data-act="pgtab" data-t="${k}">${l}</button>`).join('')}</div>
+  <div id="pged">${['html', 'css', 'js'].map(k => `<textarea class="code" data-pgcode="${k}" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="${k} code">${esc(PG[k])}</textarea>`).join('')}<div class="symbar" id="pgsym"></div></div></div>`;
+  pgTab(PG.tab); pgDev(PG.dev); autoBtn(); pgRun();
 }
+function autoBtn() { const b = $('#pgautob'); if (b) { b.textContent = 'Auto-run: ' + (PG.auto === false ? 'off' : 'on'); b.classList.toggle('active', PG.auto !== false); } }
 function pgTab(t) {
-  if (t === 'prev' && innerWidth >= 992) t = 'html'; PG.tab = t;
+  if (!['html', 'css', 'js'].includes(t)) t = 'html'; PG.tab = t;
   document.querySelectorAll('[data-pgcode]').forEach(x => x.hidden = x.dataset.pgcode !== t);
   document.querySelectorAll('#pgtabs button').forEach(x => x.classList.toggle('on', x.dataset.t === t));
   const w = $('#pgwrap'); if (w) w.dataset.t = t; pgSyms();
@@ -404,7 +408,8 @@ Object.assign(acts, {
   user: d => go('user', d.id),
   pgs: d => pgShow(d.s),
   pgrun: () => pgRun(),
-  pgtab: d => { pgTab(d.t); if (d.t === 'prev') pgRun(); },
+  pgtab: d => pgTab(d.t),
+  pgauto: () => { PG.auto = PG.auto === false; lsSet('cc_pg_auto', PG.auto); autoBtn(); toast('Auto-run ' + (PG.auto ? 'on' : 'off')); if (PG.auto) pgRun(); },
   pgdev: d => pgDev(d.d),
   pgfs: () => ($('#pgbox')?.requestFullscreen?.() || Promise.reject()).catch(() => toast('Fullscreen is not available on this browser')),
   pgbuild: () => { const p = $('#pgbuilder'); p.hidden = !p.hidden; },
@@ -461,7 +466,7 @@ Object.assign(forms, {
 });
 document.addEventListener('input', e => {
   const t = e.target;
-  if (t.dataset.pgcode) { PG[t.dataset.pgcode] = t.value; clearTimeout(PG.tm); PG.tm = setTimeout(saveDraft, 400); colSend(t.dataset.pgcode); }
+  if (t.dataset.pgcode) { PG[t.dataset.pgcode] = t.value; clearTimeout(PG.tm); PG.tm = setTimeout(saveDraft, 400); colSend(t.dataset.pgcode); if (PG.auto !== false) { clearTimeout(PG.ta); PG.ta = setTimeout(pgRun, 800); } }
   else if (t.dataset.pgtitle !== undefined) { PG.title = t.value; saveDraft(); }
   else if (t.dataset.b) { PG.b[t.dataset.b] = t.type === 'checkbox' ? +t.checked : t.type === 'range' ? +t.value : t.value; clearTimeout(PG.tb); PG.tb = setTimeout(() => { const o = gen(PG.b); PG.html = o.html; PG.css = o.css; PG.js = o.js; PG.tpl = 'Custom Structure'; const s = $('[data-pgtpl]'); if (s) s.value = 'Custom Structure'; pgSyncEditors(); pgRun(); colState(); }, 120); }
 });
@@ -765,7 +770,7 @@ async function adjustAvatar(file) {
 // =====================================================================
 // Round 4 (part 1): scale fixes, thumbnails, code posts, chat paging, code reviews. Needs round4.sql.
 // =====================================================================
-const APP_VERSION = '2026-12-07.4';
+const APP_VERSION = '2026-12-07.5';
 const PAGE = 15;
 let commTab = 'groups', LP = { n: 0, last: null }, chatMore = false;
 const CODE = {};                       // post id -> { lang, code }, used by Run / Fork / Copy
@@ -1305,32 +1310,53 @@ Object.assign(acts, {
   helpexplain: () => { $('#helpout').innerHTML = `<div class="mb-1"><b>${{ html: 'HTML', css: 'CSS', js: 'JavaScript' }[PG.tab] || 'HTML'}</b></div>` + helpExplain(['html', 'css', 'js'].includes(PG.tab) ? PG.tab : 'html').map(x => `<div class="mb-1">${x}</div>`).join(''); },
   helpundo: () => { if (!HELP.undo) return; Object.assign(PG, HELP.undo); HELP.undo = null; helpApplied(); $('#helpout').innerHTML = 'Undone.'; }
 });
+Object.assign(forms, { colsay: f => { const t = f.t.value.trim().slice(0, 200); if (!t || !COL.ch) return; COL.ch.send({ type: 'broadcast', event: 'say', payload: { n: colName(), t } }); COL.log.push({ n: 'You', t, me: true }); COL.log = COL.log.slice(-40); f.reset(); colChatRender(); } });
 Object.assign(forms, { helpdo: f => { try { const msg = helpDo(f.q.value); helpApplied(); $('#helpout').innerHTML = `<span class="ok">${esc(msg)}</span>`; f.reset(); } catch (e) { $('#helpout').innerHTML = `<span class="bad">${esc(e.message)}</span>`; } } });
 
 // ---------- Live collaboration (Supabase Realtime broadcast, free) ----------
-const COL = { ch: null, room: null, base: {}, timers: {}, last: 0, need: false, peers: {} };
+const COL = { log: [], ch: null, room: null, base: {}, timers: {}, last: 0, need: false, peers: {} };
 const colName = () => profile?.is_anonymous ? (profile.anon_alias || 'Anonymous dev') : (profile?.display_name || profile?.username || 'Developer');
 const colHash = s => { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return h; };
 const colFiles = () => ({ html: PG.html, css: PG.css, js: PG.js });
+function colHead() {
+  const names = Object.values(COL.peers).flat().map(p => esc(p.n || 'Developer'));
+  return `<div class="d-flex flex-wrap align-items-center gap-2"><b>Live session</b><span class="chip">${names.length ? names.join(', ') : 'Just you so far'}</span><button class="btn btn-sm btn-primary" data-act="colcopy">Copy invite link</button><button class="btn btn-sm btn-outline-danger" data-act="colleave">Leave</button></div>`;
+}
+function colChatRender() {
+  const b = $('#colchat'); if (!b) return;
+  b.innerHTML = COL.log.length ? COL.log.map(m => `<div class="colmsg${m.me ? ' me' : ''}"><b>${esc(m.n)}</b> ${esc(m.t)}</div>`).join('') : '<div class="small text-secondary">Session chat. Messages are not saved and disappear when everyone leaves.</div>';
+  b.scrollTop = b.scrollHeight;
+}
 function colPanel() {
   const el = $('#pgcollab'); if (!el) return;
-  const names = Object.values(COL.peers).flat().map(p => esc(p.n || 'Developer'));
-  el.innerHTML = COL.room ? `<div class="d-flex flex-wrap align-items-center gap-2"><b>Live session</b><span class="chip">${names.length ? names.join(', ') : 'Just you so far'}</span><button class="btn btn-sm btn-primary" data-act="colcopy">Copy invite link</button><button class="btn btn-sm btn-outline-danger" data-act="colleave">Leave</button></div><div class="mt-2"><b class="small">Invite a friend</b><div id="colfr" class="d-flex flex-wrap gap-2 mt-1"><span class="small text-secondary">Loading friends…</span></div></div><div class="small text-secondary mt-2">Anyone with the link can edit these files at the same time. It works best when people edit different files or different parts of a file. Your own project was saved in My projects before joining.</div>`
-    : `<div class="small text-secondary mb-2">Start a live session and send the link to a friend. You both edit the same project at the same time.</div><button class="btn btn-sm btn-primary" data-act="colstart">Start live session</button><div class="mt-3"><b class="small">Or invite a friend now</b><div id="colfr" class="d-flex flex-wrap gap-2 mt-1"><span class="small text-secondary">Loading friends…</span></div></div>`;
-  colFriends();
+  if (COL.room && el.dataset.room === COL.room && $('#colhead')) { $('#colhead').innerHTML = colHead(); return; }
+  el.dataset.room = COL.room || '';
+  el.innerHTML = COL.room ? `<div id="colhead">${colHead()}</div><div class="mt-2"><b class="small">Invite a friend</b><div id="colfr" class="d-flex flex-wrap gap-2 mt-1"></div></div><div id="colchat" class="colchat mt-2"></div><form data-form="colsay" class="d-flex gap-1 mt-1"><input name="t" class="form-control form-control-sm" maxlength="200" placeholder="Say something to the session" autocomplete="off" aria-label="Session chat message"><button class="btn btn-sm btn-primary">Send</button></form><div class="small text-secondary mt-2">Anyone with the link can edit these files at the same time. It works best when people edit different files or different parts of a file. Your own project was saved in My projects before joining.</div>`
+    : `<div class="small text-secondary mb-2">Start a live session and send the link to a friend. You both edit the same project at the same time.</div><button class="btn btn-sm btn-primary" data-act="colstart">Start live session</button><div class="mt-3"><b class="small">Or invite a friend now</b><div id="colfr" class="d-flex flex-wrap gap-2 mt-1"></div></div>`;
+  colFriends(); if (COL.room) colChatRender();
 }
 async function colFriends() {
   const box = $('#colfr'); if (!box) return;
+  if (COL.frHtml) { box.innerHTML = COL.frHtml; return; }
+  box.innerHTML = '<span class="small text-secondary">Loading friends…</span>';
   try {
     const { data: fs, error } = await sb.from('friendships').select('requester,addressee').eq('status', 'accepted').or(`requester.eq.${me.id},addressee.eq.${me.id}`).limit(300); if (error) throw error;
     const ids = fs.map(f => f.requester === me.id ? f.addressee : f.requester), names = await nameMap(ids);
-    box.innerHTML = ids.length ? ids.map(id => `<button class="btn btn-sm btn-outline-primary" data-act="colinvite" data-id="${esc(id)}">${esc(names[id]?.name || 'Developer')}</button>`).join('') : '<span class="small text-secondary">Add friends first, then invite them here.</span>';
+    COL.frHtml = ids.length ? ids.map(id => `<button class="btn btn-sm btn-outline-primary" data-act="colinvite" data-id="${esc(id)}">${esc(names[id]?.name || 'Developer')}</button>`).join('') : '<span class="small text-secondary">Add friends first, then invite them here.</span>';
+    const b2 = $('#colfr'); if (b2) b2.innerHTML = COL.frHtml;
+    setTimeout(() => { COL.frHtml = null; }, 120e3);
   } catch (e) { box.textContent = 'Could not load friends.'; }
 }
 async function colInvite(id) {
   if (!COL.room) { colStart(); colPanel(); }
   const { error } = await sb.from('messages').insert({ sender: me.id, recipient: id, body: '💻 Live coding invite. Tap to join: #c=' + COL.room });
   if (error) return fail(error); toast('Invite sent in chat');
+}
+async function showInvite(from, room) {
+  const nm = (await nameMap([from]))[from]?.name || 'A friend';
+  banner(nm + ' invites you to code together', 'Join', () => { unbanner('invbanner'); location.hash = '#c=' + room; joinFromHash(); }, 'invbanner');
+  const el = document.getElementById('invbanner'); if (el) { const x = document.createElement('button'); x.type = 'button'; x.textContent = 'Later'; x.style.background = '#ffffff22'; x.onclick = () => unbanner('invbanner'); el.append(x); }
+  setTimeout(() => unbanner('invbanner'), 60e3);
 }
 function colStart() {
   const a = new Uint8Array(8); crypto.getRandomValues(a); const room = [...a].map(x => (x % 36).toString(36)).join('');
@@ -1341,6 +1367,7 @@ function colJoin(room, host) {
   const ch = sb.channel('pg-' + room, { config: { broadcast: { self: false }, presence: { key: me.id } } });
   ch.on('broadcast', { event: 'edit' }, ({ payload }) => colRecv(payload))
     .on('broadcast', { event: 'state' }, ({ payload }) => colAdopt(payload))
+    .on('broadcast', { event: 'say' }, ({ payload }) => { if (payload && typeof payload.t === 'string') { COL.log.push({ n: String(payload.n || 'Developer').slice(0, 40), t: payload.t.slice(0, 200), me: false }); COL.log = COL.log.slice(-40); colChatRender(); if ($('#pgcollab')?.hidden) toast(String(payload.n || 'Friend').slice(0, 40) + ': ' + payload.t.slice(0, 60)); } })
     .on('broadcast', { event: 'need' }, () => colState(false))
     .on('broadcast', { event: 'sync' }, ({ payload }) => colCheck(payload))
     .on('presence', { event: 'sync' }, () => { COL.peers = ch.presenceState(); colPanel(); })
@@ -1349,7 +1376,7 @@ function colJoin(room, host) {
   COL.iv = setInterval(() => { if (COL.ch && Date.now() - COL.last > 1500) { const f = colFiles(); COL.ch.send({ type: 'broadcast', event: 'sync', payload: { id: me.id, h: { html: colHash(f.html), css: colHash(f.css), js: colHash(f.js) } } }); } }, 5000);
   colPanel();
 }
-function colLeave(quiet) { clearInterval(COL.iv); if (COL.ch) sb.removeChannel(COL.ch); COL.ch = null; COL.room = null; COL.peers = {}; if (!quiet) { toast('Left the live session'); colPanel(); history.replaceState(null, '', location.pathname); } }
+function colLeave(quiet) { COL.log = []; const pc = $('#pgcollab'); if (pc) pc.dataset.room = ''; clearInterval(COL.iv); if (COL.ch) sb.removeChannel(COL.ch); COL.ch = null; COL.room = null; COL.peers = {}; if (!quiet) { toast('Left the live session'); colPanel(); history.replaceState(null, '', location.pathname); } }
 function colSend(k) {
   if (!COL.ch) return; COL.last = Date.now(); clearTimeout(COL.timers[k]);
   COL.timers[k] = setTimeout(() => {
@@ -1412,6 +1439,26 @@ function applyTheme(t) {
 const cycleTheme = () => { const i = THEMES.findIndex(x => x[0] === curTheme()), n = THEMES[(i + 1) % THEMES.length]; applyTheme(n[0]); toast('Theme: ' + n[1]); };
 applyTheme(curTheme());
 
+
+// ---------- snippets (HTML, CSS and JavaScript only) ----------
+const SNIP = [
+  ['Centre anything with flexbox', 'css', '.center {\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  min-height: 100vh;\n}\n'],
+  ['Responsive card grid', 'css', '.grid {\n  display: grid;\n  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));\n  gap: 12px;\n}\n'],
+  ['Glowing neon button', 'css', '.glow {\n  background: #111;\n  color: #0ff;\n  border: 2px solid #0ff;\n  border-radius: 10px;\n  padding: 10px 18px;\n  box-shadow: 0 0 12px #0ff;\n}\n'],
+  ['Smooth hover grow', 'css', '.hover-grow {\n  transition: transform .2s;\n}\n.hover-grow:hover {\n  transform: scale(1.08);\n}\n'],
+  ['Spinning animation', 'css', '@keyframes spin {\n  to { transform: rotate(360deg); }\n}\n.spin {\n  animation: spin 2s linear infinite;\n}\n'],
+  ['Button that counts clicks', 'html', '<button id="count">Clicked 0 times</button>\n'],
+  ['Click counter (JS for the button)', 'js', 'let n = 0;\nconst btn = document.getElementById("count");\nbtn.onclick = () => {\n  n++;\n  btn.textContent = "Clicked " + n + " times";\n};\n'],
+  ['Random colour on click', 'js', 'document.body.onclick = () => {\n  const h = Math.floor(Math.random() * 360);\n  document.body.style.background = "hsl(" + h + ", 70%, 55%)";\n};\n'],
+  ['Simple card', 'html', '<div class="card">\n  <h2>Title</h2>\n  <p>Write something here.</p>\n</div>\n'],
+  ['Digital clock (JS)', 'js', 'const t = document.createElement("h1");\ndocument.body.append(t);\nsetInterval(() => { t.textContent = new Date().toLocaleTimeString(); }, 1000);\n']
+];
+function insertSnippet(i) {
+  const [n, k, c] = SNIP[i], ta = document.querySelector(`[data-pgcode="${k}"]`); if (!ta) return;
+  pgTab(k); const at = ta.selectionStart ?? ta.value.length, v = ta.value; ta.value = v.slice(0, at) + c + v.slice(ta.selectionEnd ?? at);
+  ta.dispatchEvent(new Event('input', { bubbles: true })); ta.focus(); ta.selectionStart = ta.selectionEnd = at + c.length; toast('Added: ' + n);
+}
+
 // ---------- command palette (press / or Ctrl+K, or tap Commands) ----------
 const CMD = { items: [], sel: 0 };
 function cmdList() {
@@ -1420,8 +1467,9 @@ function cmdList() {
     ['Find developers', () => { homeTab = 'dev'; go('discover'); }], ['Friends', () => go('friends')], ['Groups', () => { commTab = 'groups'; go('communities'); }], ['Code reviews', () => { commTab = 'reviews'; go('communities'); }],
     ['Playground editor', () => { PG.s = 'ed'; go('play'); }], ['My projects', () => { PG.s = 'mine'; go('play'); }], ['Made in Playground', () => { PG.s = 'gal'; go('play'); }],
     ['Dev tools: JSON, colours, regex, Base64, JWT, gradient', () => { PG.s = 'tools'; go('play'); }], ['My profile', () => go('profile')], ['Edit profile', () => go('edit')],
-    ['Switch theme (Dark, Light, Neon)', cycleTheme], ['Keyboard shortcuts', showShortcuts], ['Sign out', () => sb.auth.signOut()]];
+    ['Install app', installApp], ['Switch theme (Dark, Light, Neon)', cycleTheme], ['Keyboard shortcuts', showShortcuts], ['Sign out', () => sb.auth.signOut()]];
   if (play) L.unshift(['Run code', () => pgRun()], ['Save project', () => acts.pgsave()], ['Open coding helper', () => { const p = $('#pghelp'); if (p.hidden) acts.pghelp(); }], ['Check my code', () => { const p = $('#pghelp'); if (p.hidden) acts.pghelp(); acts.helpcheck(); }], ['Start or manage live session', () => { const p = $('#pgcollab'); if (p.hidden) acts.pgcollab(); }]);
+  if (play) SNIP.forEach(([n, k], i) => L.push(['Snippet: ' + n + ' (' + k.toUpperCase() + ')', () => insertSnippet(i)]));
   return L;
 }
 function cmdRender() {
@@ -1463,6 +1511,25 @@ document.addEventListener('keydown', e => {
     if (e.key === 'Enter') { e.preventDefault(); pgRun(); toast('Running'); } else if (e.key.toLowerCase() === 's') { e.preventDefault(); acts.pgsave(); }
   }
 });
+
+
+// ---------- install as an app ----------
+let deferredInstall = null;
+const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+function instBtn() { const b = $('#instbtn'); if (b) b.classList.toggle('d-none', isStandalone() || !(deferredInstall || isIOS() || (lsGet('cc_inst_hint', 0) < 3 && 'serviceWorker' in navigator))); }
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredInstall = e; instBtn(); });
+addEventListener('appinstalled', () => { deferredInstall = null; instBtn(); toast('CoderConnect installed'); });
+async function installApp() {
+  if (deferredInstall) { deferredInstall.prompt(); try { await deferredInstall.userChoice; } catch { } deferredInstall = null; instBtn(); return; }
+  $('#legalT').textContent = 'Install CoderConnect';
+  $('#legalB').innerHTML = isIOS()
+    ? '<ol class="ps-3"><li class="mb-2">Open this page in <b>Safari</b>.</li><li class="mb-2">Tap the <b>Share</b> button.</li><li class="mb-2">Choose <b>Add to Home Screen</b>, then <b>Add</b>.</li></ol>'
+    : '<ol class="ps-3"><li class="mb-2">Open the browser menu (the three dots).</li><li class="mb-2">Tap <b>Install app</b> or <b>Add to Home screen</b>.</li><li class="mb-2">If you do not see it, open the site in Chrome or Edge over https and try again.</li></ol>';
+  bootstrap.Modal.getOrCreateInstance($('#legal')).show(); lsSet('cc_inst_hint', lsGet('cc_inst_hint', 0) + 1);
+}
+Object.assign(acts, { install: installApp });
+instBtn(); addEventListener('load', instBtn);
 
 // ---------- last seen (replaces the live presence channel) ----------
 let pingTimer = null;
