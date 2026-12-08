@@ -84,10 +84,10 @@ async function boot() {
   profile = data;
   if (!profile) return renderSetup();
   $('#nav').classList.remove('d-none'); $('#out').classList.remove('d-none'); document.body.classList.add('authed');
-  subscribeMessages(); startPresence();
+  subscribeMessages(); startPresence(); notifInit();
   location.hash.startsWith('#p=') ? openShared(location.hash.slice(3)) : location.hash.startsWith('#u=') ? go('user', location.hash.slice(3)) : location.hash.startsWith('#f=') ? go('post', location.hash.slice(3)) : location.hash.startsWith('#c=') ? joinFromHash() : go('discover');
 }
-sb.auth.onAuthStateChange((ev) => { if (ev === 'PASSWORD_RECOVERY') { recovering = true; renderNewPass(); } if (ev === 'SIGNED_OUT') { me = null; renderAuth(); } });
+sb.auth.onAuthStateChange((ev) => { if (ev === 'PASSWORD_RECOVERY') { recovering = true; renderNewPass(); } if (ev === 'SIGNED_OUT') { me = null; try { NOTE.chan && sb.removeChannel(NOTE.chan); } catch { } NOTE.chan = null; setBell(0); renderAuth(); } });
 
 // ---------- navigation ----------
 function go(v, arg) {
@@ -328,7 +328,35 @@ const LOOK = ['Coding friends', 'Study partners', 'Project collaborators', 'Open
 const PG = Object.assign({ s: 'ed', tab: 'html', dev: 'desktop', tpl: 'Change the Colour', title: 'My first project', id: null, cloudId: null, b: { ...B0 } }, lsGet('cc_pg_draft', {}), { s: 'ed', dev: 'desktop' });
 if (!PG.html && !PG.css && !PG.js) Object.assign(PG, TPL['Change the Colour']());
 const saveDraft = () => lsSet('cc_pg_draft', { tab: PG.tab, tpl: PG.tpl, title: PG.title, id: PG.id, cloudId: PG.cloudId, html: PG.html, css: PG.css, js: PG.js, b: PG.b });
-const pgDoc = (h, c, j, scripts = true) => `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:"><style>${String(c).replace(/<\/style/gi, '<\\/style')}</style></head><body>${h}${scripts ? `<script>onerror=function(m,s,l){parent.postMessage({ccErr:m+(l?' (line '+l+')':'')},'*')};addEventListener('unhandledrejection',function(e){parent.postMessage({ccErr:String(e.reason)},'*')})<\/script><script>${String(j).replace(/<\/script/gi, '<\\/script')}<\/script>` : ''}</body></html>`;
+
+// ---------- loop guard: an endless loop in your code stops with a message instead of freezing the page ----------
+const LOOPGUARD = '<script>var __n=0;function __lg(){if(++__n>1e7)throw new Error("A loop ran too long and was stopped")}setInterval(function(){__n=0},400)<\/script>';
+function guardJs(src) {
+  let out = '', i = 0; const n = src.length, ws = ch => /\s/.test(ch || ''), idc = ch => /[A-Za-z0-9_$.]/.test(ch || '');
+  while (i < n) {
+    const c = src[i], d = src[i + 1];
+    if (c === '/' && d === '/') { const j = src.indexOf('\n', i), e = j < 0 ? n : j; out += src.slice(i, e); i = e; continue; }
+    if (c === '/' && d === '*') { const j = src.indexOf('*/', i + 2), e = j < 0 ? n : j + 2; out += src.slice(i, e); i = e; continue; }
+    if (c === '"' || c === "'" || c === '`') { let j = i + 1; while (j < n && src[j] !== c) { if (src[j] === '\\') j++; j++; } out += src.slice(i, j + 1); i = j + 1; continue; }
+    if (/[A-Za-z_$]/.test(c) && !idc(src[i - 1])) {
+      let j = i; while (j < n && /[A-Za-z0-9_$]/.test(src[j])) j++; const w = src.slice(i, j);
+      if (w === 'for' || w === 'while') {
+        let k = j; while (ws(src[k])) k++;
+        if (src[k] === '(') {
+          let depth = 0, m = k;
+          for (; m < n; m++) { const ch = src[m]; if (ch === '(') depth++; else if (ch === ')') { if (--depth === 0) break; } else if (ch === '"' || ch === "'" || ch === '`') { m++; while (m < n && src[m] !== ch) { if (src[m] === '\\') m++; m++; } } }
+          let b = m + 1; while (ws(src[b])) b++;
+          if (src[b] === '{') { out += src.slice(i, b + 1) + '__lg();'; i = b + 1; continue; }
+        }
+      } else if (w === 'do') { let b = j; while (ws(src[b])) b++; if (src[b] === '{') { out += src.slice(i, b + 1) + '__lg();'; i = b + 1; continue; } }
+      out += w; i = j; continue;
+    }
+    out += c; i++;
+  }
+  return out;
+}
+const guardHtml = h => String(h).replace(/(<script(?![^>]*\bsrc\s*=)[^>]*>)([\s\S]*?)(<\/script>)/gi, (m, o, b, c) => o + guardJs(b) + c);
+const pgDoc = (h, c, j, scripts = true) => `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:"><style>${String(c).replace(/<\/style/gi, '<\\/style')}</style>${scripts ? LOOPGUARD : ''}</head><body>${scripts ? guardHtml(h) : h}${scripts ? `<script>onerror=function(m,s,l){parent.postMessage({ccErr:m+(l?' (line '+l+')':'')},'*')};addEventListener('unhandledrejection',function(e){parent.postMessage({ccErr:String(e.reason)},'*')})<\/script><script>${guardJs(String(j)).replace(/<\/script/gi, '<\\/script')}<\/script>` : ''}</body></html>`;
 const slug = t => (t || 'project').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'project';
 const exportFiles = () => [{ n: 'index.html', d: `<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,initial-scale=1">\n<title>${esc(PG.title)}</title>\n<link rel="stylesheet" href="style.css">\n</head>\n<body>\n${PG.html}\n<script src="script.js"><\/script>\n</body>\n</html>\n` }, { n: 'style.css', d: PG.css }, { n: 'script.js', d: PG.js }];
 const shareUrl = id => `${location.origin}${location.pathname}#p=${id}`;
@@ -336,10 +364,10 @@ const shareUrl = id => `${location.origin}${location.pathname}#p=${id}`;
 function pgShow(s) {
   PG.s = s; app.classList.toggle('wide', s === 'ed');
   document.querySelectorAll('[data-act=pgs]').forEach(b => b.classList.toggle('on', b.dataset.s === s));
-  ({ ed: pgEditor, mine: pgMine, gal: pgGallery, tools: pgTools })[s]();
+  ({ ed: pgEditor, mine: pgMine, gal: pgGallery, tools: pgTools, learn: pgLearn })[s]();
 }
 function vPlay() {
-  app.innerHTML = `<div class="seg"><button data-act="pgs" data-s="ed">Editor</button><button data-act="pgs" data-s="mine">My projects</button><button data-act="pgs" data-s="gal">Made in Playground</button><button data-act="pgs" data-s="tools">Tools</button></div><div id="pgbody"></div>`;
+  app.innerHTML = `<div class="seg"><button data-act="pgs" data-s="ed">Editor</button><button data-act="pgs" data-s="mine">Mine</button><button data-act="pgs" data-s="gal">Gallery</button><button data-act="pgs" data-s="learn">Learn</button><button data-act="pgs" data-s="tools">Tools</button></div><div id="pgbody"></div>`;
   pgShow(PG.s);
 }
 PG.auto = lsGet('cc_pg_auto', true) !== false;
@@ -347,8 +375,8 @@ function pgEditor() {
   const b = PG.b, rng = (k, l, mn, mx) => `<label class="small">${l}<input type="range" class="form-range" data-b="${k}" min="${mn}" max="${mx}" value="${b[k]}"></label>`, col = (k, l) => `<label class="small d-block">${l}<input type="color" class="form-control form-control-color w-100" data-b="${k}" value="${b[k]}"></label>`, chk = (k, l) => `<label class="small me-3"><input type="checkbox" class="form-check-input" data-b="${k}" ${b[k] ? 'checked' : ''}> ${l}</label>`;
   $('#pgbody').innerHTML = `<div class="d-flex gap-2 mb-2"><input class="form-control" data-pgtitle value="${esc(PG.title)}" maxlength="60" aria-label="Project name"><select class="form-select w-auto" data-pgtpl aria-label="Template">${[['Tiny starters', Object.keys(TINY)], ['Bigger builds', Object.keys(TPL).filter(k => !(k in TINY))]].map(([g, a]) => `<optgroup label="${g}">${a.map(k => `<option ${k === PG.tpl ? 'selected' : ''}>${k}</option>`).join('')}</optgroup>`).join('')}</select></div>
   <div class="d-flex gap-1 flex-wrap mb-2"><button class="btn btn-sm btn-primary" data-act="pgrun">Run</button><button class="btn btn-sm btn-primary" data-act="pgsave">Save</button><button class="btn btn-sm btn-outline-primary" data-act="pgpublish">Publish</button><button class="btn btn-sm btn-outline-secondary" data-act="pgreset">Reset</button><button class="btn btn-sm btn-outline-secondary" data-act="pgclear">Clear</button><button class="btn btn-sm btn-outline-secondary" data-act="pgfs">Fullscreen</button>
-  <select class="form-select form-select-sm w-auto" data-pgexp aria-label="Export"><option value="">Download…</option><option value="html">HTML file</option><option value="css">CSS file</option><option value="js">JS file</option><option value="zip">ZIP (all 3)</option></select><button class="btn btn-sm btn-outline-secondary" data-act="pgbuild">Visual builder</button><button class="btn btn-sm btn-outline-secondary" data-act="pghelp">Helper</button><button class="btn btn-sm btn-outline-secondary" data-act="pgcollab">Collaborate</button></div>
-  <div id="pghelp" class="cardx" hidden></div><div id="pgcollab" class="cardx" hidden></div>
+  <select class="form-select form-select-sm w-auto" data-pgexp aria-label="Export"><option value="">Download…</option><option value="html">HTML file</option><option value="css">CSS file</option><option value="js">JS file</option><option value="zip">ZIP (all 3)</option></select><button class="btn btn-sm btn-outline-secondary" data-act="pgbuild">Visual builder</button><button class="btn btn-sm btn-outline-secondary" data-act="pghelp">Helper</button><button class="btn btn-sm btn-outline-secondary" data-act="pgcollab">Collaborate</button><button class="btn btn-sm btn-outline-secondary" data-act="pghist">History</button><span class="chip align-self-center" id="streak"></span></div>
+  <div id="chbar"></div><div id="pghist" class="cardx mb-2" hidden></div><div id="pghelp" class="cardx" hidden></div><div id="pgcollab" class="cardx" hidden></div>
   <div id="pgbuilder" class="cardx" hidden><div class="small text-secondary mb-2">Moving a control rewrites the HTML and CSS below. Your edits in the code editor are kept until you move a control again.</div><div class="row g-2"><div class="col-6 col-md-3">${col('wall', 'Walls')}</div><div class="col-6 col-md-3">${col('rc', 'Roof')}</div><div class="col-6 col-md-3">${col('bg', 'Background')}</div>
   <div class="col-6 col-md-3"><label class="small">Roof<select class="form-select form-select-sm" data-b="roof">${['gable', 'hip', 'flat', 'none'].map(r => `<option ${b.roof === r ? 'selected' : ''}>${r}</option>`).join('')}</select></label></div>
   <div class="col-6 col-md-3">${rng('w', 'Width', 100, 380)}</div><div class="col-6 col-md-3">${rng('h', 'Floor height', 60, 150)}</div><div class="col-6 col-md-3">${rng('floors', 'Floors', 1, 12)}</div><div class="col-6 col-md-3">${rng('win', 'Windows per floor', 0, 4)}</div><div class="col-6 col-md-3">${rng('sh', 'Shadow', 0, 60)}</div>
@@ -357,7 +385,7 @@ function pgEditor() {
   <div class="pgbox" id="pgbox"><iframe id="pgf" sandbox="allow-scripts" title="Live preview"></iframe></div><div id="pgerr"></div></div>
   <div class="seg" id="pgtabs">${[['html', 'HTML'], ['css', 'CSS'], ['js', 'JavaScript']].map(([k, l]) => `<button data-act="pgtab" data-t="${k}">${l}</button>`).join('')}</div>
   <div id="pged">${['html', 'css', 'js'].map(k => `<textarea class="code" data-pgcode="${k}" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="${k} code">${esc(PG[k])}</textarea>`).join('')}<div class="symbar" id="pgsym"></div></div></div>`;
-  pgTab(PG.tab); pgDev(PG.dev); autoBtn(); pgRun();
+  pgTab(PG.tab); pgDev(PG.dev); autoBtn(); streakChip(); chBar(); pgRun();
 }
 function autoBtn() { const b = $('#pgautob'); if (b) { b.textContent = 'Auto-run: ' + (PG.auto === false ? 'off' : 'on'); b.classList.toggle('active', PG.auto !== false); } }
 function pgTab(t) {
@@ -370,7 +398,7 @@ function pgDev(d) { PG.dev = d; const f = $('#pgf'); if (f) f.style.width = { mo
 function pgRun() { const f = $('#pgf'); if (!f) return; $('#pgerr').innerHTML = ''; f.srcdoc = pgDoc(PG.html, PG.css, PG.js); saveDraft(); }
 window.addEventListener('message', e => { const f = $('#pgf') || $('#pgvf'); if (f && e.source === f.contentWindow && typeof e.data?.ccErr === 'string') { const o = $('#pgerr'); if (o) o.innerHTML = `<div class="pgerr">JavaScript error: ${esc(e.data.ccErr.slice(0, 300))}</div>`; } });
 function pgSyncEditors() { document.querySelectorAll('[data-pgcode]').forEach(x => x.value = PG[x.dataset.pgcode]); }
-function pgLoadTpl(name) { Object.assign(PG, TPL[name](), { tpl: name }); pgSyncEditors(); pgRun(); colState(); }
+function pgLoadTpl(name) { histSnap('Before template'); Object.assign(PG, TPL[name](), { tpl: name }); pgSyncEditors(); pgRun(); colState(); }
 
 // local projects
 const lp = () => lsGet('cc_pg_projects', []);
@@ -417,7 +445,7 @@ Object.assign(acts, {
   pgclear: () => { if (!confirm('Clear HTML, CSS and JavaScript?')) return; Object.assign(PG, { html: '', css: '', js: '' }); pgSyncEditors(); pgRun(); },
   pgsave: () => {
     const ps = lp(), rec = { id: PG.id || 'l' + Date.now(), title: PG.title || 'Untitled', tpl: PG.tpl, html: PG.html, css: PG.css, js: PG.js, cloudId: PG.cloudId, at: Date.now() };
-    PG.id = rec.id; const i = ps.findIndex(p => p.id === rec.id); i < 0 ? ps.unshift(rec) : (ps[i] = rec); lsSet('cc_pg_projects', ps); saveDraft(); toast('Project saved on this device');
+    PG.id = rec.id; histSnap('Saved'); const i = ps.findIndex(p => p.id === rec.id); i < 0 ? ps.unshift(rec) : (ps[i] = rec); lsSet('cc_pg_projects', ps); saveDraft(); toast('Project saved on this device');
   },
   pgopenl: d => { const p = lp().find(x => x.id === d.id); if (!p) return; Object.assign(PG, { id: p.id, title: p.title, tpl: p.tpl, html: p.html, css: p.css, js: p.js, cloudId: p.cloudId || null }); saveDraft(); pgShow('ed'); },
   pgrename: d => { const t = prompt('Project name', lp().find(p => p.id === d.id)?.title || ''); if (!t?.trim()) return; const ps = lp(); ps.find(p => p.id === d.id).title = t.trim().slice(0, 60); lsSet('cc_pg_projects', ps); if (PG.id === d.id) { PG.title = t.trim().slice(0, 60); saveDraft(); } pgMine(); },
@@ -518,6 +546,7 @@ async function pfPage(p, own) {
   <section class="pfc pfsec"><h2>Posts</h2><div id="pfposts"><div class="sk"></div></div></section>
   <section class="pfc pfsec"><h2>About me</h2><p>${esc(p.intro || (own ? 'Tell people who you are in Edit profile.' : 'No introduction yet.'))}</p><h3>Programming interests</h3><div>${chips(p.interests)}</div><h3>Current goals</h3><p>${esc(p.goals || 'No goals added yet.')}</p></section>
   <section class="pfc pfsec"><h2>Technical skills</h2><div>${chips(sk, 'pf-chip s')}</div></section>
+  ${own ? badgesHtml(st) : ''}
   <section class="pfc pfsec"><h2>My projects</h2>${pj.length ? pj.map(x => `<div class="pfproj"><div class="th" style="--h:${hue(x.title || '')}"></div><div><h4>${esc(x.title)}</h4><p>${esc(x.desc)}</p><div class="mb-1">${chips(x.stack)}</div>${httpOk(x.repo) ? `<a href="${esc(x.repo)}" target="_blank" rel="noopener noreferrer">Repository</a>` : ''}${httpOk(x.demo) ? `<a href="${esc(x.demo)}" target="_blank" rel="noopener noreferrer">Live demo</a>` : ''}</div></div>`).join('') : `<span class="pf-empty">No projects yet.${own ? ' Add one in Edit profile.' : ''}</span>`}</section>
   <section class="pfc pfsec"><h2>Looking for</h2><div>${chips(p.looking)}</div></section>${own ? `<section class="pfc pfsec"><h2>Privacy and account</h2><div class="pfbtns" style="justify-content:flex-start;margin:0"><button class="pill" data-act="legal" data-k="privacy">Privacy Policy</button><button class="pill" data-act="legal" data-k="terms">Terms</button><button class="pill" data-act="pfexport">Download my data</button><button class="pill" style="color:#c0263f" data-act="pfdelete">Delete account</button></div></section>` : ''}</div>`;
   app.querySelectorAll('[data-bs-toggle=tooltip]').forEach(el => new bootstrap.Tooltip(el));
@@ -770,7 +799,7 @@ async function adjustAvatar(file) {
 // =====================================================================
 // Round 4 (part 1): scale fixes, thumbnails, code posts, chat paging, code reviews. Needs round4.sql.
 // =====================================================================
-const APP_VERSION = '2026-12-07.5';
+const APP_VERSION = '2026-12-08.2';
 const PAGE = 15;
 let commTab = 'groups', LP = { n: 0, last: null }, chatMore = false;
 const CODE = {};                       // post id -> { lang, code }, used by Run / Fork / Copy
@@ -910,8 +939,8 @@ async function vChat(id) {
 function pushBubble(m) { const c = $('#chat'); if (!c) return; c.insertAdjacentHTML('beforeend', bubble(m)); c.scrollTop = c.scrollHeight; hydrateImgs(); }
 
 // ---------- feed ----------
-function postCard(p, names, liked) {
-  const n = names[p.author] || {}, mine = p.author === me.id, lk = liked.has(p.id);
+function postCard(p, names, liked, saved = new Set()) {
+  const n = names[p.author] || {}, mine = p.author === me.id, lk = liked.has(p.id), sv = saved.has(p.id);
   if (p.code) CODE[p.id] = { lang: p.code_lang, code: p.code };
   const lines = p.code ? p.code.split('\n') : [], long = lines.length > 12;
   return `<div class="fpost" data-post="${p.id}"><div class="d-flex justify-content-between align-items-center mb-2">
@@ -920,7 +949,7 @@ function postCard(p, names, liked) {
     ${p.body ? `<div class="fbody">${esc(p.body)}</div>` : ''}
     ${p.image_path ? `<img class="postimg" loading="lazy" decoding="async" src="${esc(pubUrl(thumbOf(p.image_path)))}" data-full="${esc(p.image_path)}" data-bucket="post-images" alt="Post picture">` : ''}
     ${p.code ? `<div class="codewrap"><div class="codehead"><span>${{ html: 'HTML', css: 'CSS', js: 'JavaScript' }[p.code_lang] || ''}</span><span><button class="fact" data-act="prun" data-id="${p.id}">Run</button><button class="fact" data-act="pfork" data-id="${p.id}">Fork to Playground</button><button class="fact" data-act="pcopy" data-id="${p.id}">Copy</button></span></div><pre class="codeblk${long ? ' clip' : ''}"><code>${hl(p.code, p.code_lang)}</code></pre>${long ? `<button class="fact" data-act="pexpand">Show all ${lines.length} lines</button>` : ''}<div class="runbox" hidden></div></div>` : ''}
-    <div class="d-flex gap-1 mt-2"><button class="fact ${lk ? 'on' : ''}" data-act="plike" data-id="${p.id}" data-liked="${lk ? 1 : 0}">♥ <span>${p.likes}</span></button><button class="fact" data-act="popen" data-id="${p.id}">Comments ${p.comments}</button><button class="fact" data-act="pshare" data-id="${p.id}">Share</button></div></div>`;
+    <div class="d-flex gap-1 mt-2"><button class="fact ${lk ? 'on' : ''}" data-act="plike" data-id="${p.id}" data-liked="${lk ? 1 : 0}">♥ <span>${p.likes}</span></button><button class="fact" data-act="popen" data-id="${p.id}">Comments ${p.comments}</button><button class="fact" data-act="pshare" data-id="${p.id}">Share</button><button class="fact ${sv ? 'on' : ''}" data-act="psave" data-id="${p.id}" data-saved="${sv ? 1 : 0}">${sv ? 'Saved' : 'Save'}</button></div></div>`;
 }
 async function loadPosts(filter, before) {
   let q = sb.from('feed').select('*').order('created_at', { ascending: false }).limit(PAGE);
@@ -929,11 +958,12 @@ async function loadPosts(filter, before) {
   if (error) throw error;
   LP = { n: data.length, last: data[data.length - 1]?.created_at };
   const ids = data.map(p => p.id);
-  const [names, lk] = await Promise.all([nameMap(data.map(p => p.author)), ids.length ? sb.from('feed_likes').select('post_id').eq('user_id', me.id).in('post_id', ids) : { data: [] }]);
-  const liked = new Set((lk.data || []).map(x => x.post_id));
-  return data.map(p => postCard(p, names, liked)).join('');
+  const [names, lk, sv] = await Promise.all([nameMap(data.map(p => p.author)), ids.length ? sb.from('feed_likes').select('post_id').eq('user_id', me.id).in('post_id', ids) : { data: [] }, ids.length ? sb.from('saved_posts').select('post_id').in('post_id', ids) : { data: [] }]);
+  const liked = new Set((lk.data || []).map(x => x.post_id)), saved = new Set((sv.data || []).map(x => x.post_id));
+  return data.map(p => postCard(p, names, liked, saved)).join('');
 }
 async function feedFilter() {
+  if (feedMode === 'saved') { const { data } = await sb.from('saved_posts').select('post_id').order('created_at', { ascending: false }).limit(200); const ids = (data || []).map(x => x.post_id); return q => q.in('id', ids); }
   if (feedMode !== 'following') return q => q;
   const { data } = await sb.from('follows').select('followee').eq('follower', me.id).order('created_at', { ascending: false }).limit(200); // newest 200 followed people
   const ids = [me.id, ...(data || []).map(x => x.followee)]; return q => q.in('author', ids);
@@ -944,7 +974,7 @@ async function vFeed() {
   $('#home').innerHTML = `<form data-form="newpost" class="cardx"><textarea class="form-control mb-2" name="body" rows="3" maxlength="1000" placeholder="Share your opinion, a tip or what you are building"></textarea><div id="pprev"></div>
     <div id="codebox" hidden class="mb-2"><select class="form-select form-select-sm mb-2 w-auto" name="code_lang" aria-label="Code language"><option value="html">HTML</option><option value="css">CSS</option><option value="js">JavaScript</option></select><textarea class="form-control code tsm" name="code" rows="6" maxlength="4000" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="Paste or type your code (max 4000 characters)"></textarea></div>
     <div class="d-flex justify-content-between align-items-center gap-2 flex-wrap"><span class="d-flex gap-2"><label class="btn btn-sm btn-outline-primary mb-0">Add picture<input type="file" accept="image/jpeg,image/png,image/webp" hidden data-postimg></label><button type="button" class="btn btn-sm btn-outline-primary" data-act="ptogcode">Add code</button></span><button class="btn btn-sm btn-primary">Post</button></div></form>
-    <div class="seg"><button data-act="fmode" data-m="all" class="${feedMode === 'all' ? 'on' : ''}">Everyone</button><button data-act="fmode" data-m="following" class="${feedMode === 'following' ? 'on' : ''}">Following</button></div>
+    <div class="seg"><button data-act="fmode" data-m="all" class="${feedMode === 'all' ? 'on' : ''}">Everyone</button><button data-act="fmode" data-m="following" class="${feedMode === 'following' ? 'on' : ''}">Following</button><button data-act="fmode" data-m="saved" class="${feedMode === 'saved' ? 'on' : ''}">Saved</button></div>
     <div id="feed"><div class="sk"></div><div class="sk"></div></div>`;
   refreshFeed();
 }
@@ -952,7 +982,7 @@ async function refreshFeed() {
   const el = $('#feed'); if (!el) return;
   try {
     const h = await loadPosts(await feedFilter());
-    el.innerHTML = (h || `<div class="empty">${feedMode === 'following' ? 'Follow developers to see their posts here.' : 'No posts yet. Be the first to share something.'}</div>`) + `<div id="fmorebox">${moreBtn()}</div>`;
+    el.innerHTML = (h || `<div class="empty">${feedMode === 'saved' ? 'Tap Save under a post and it will be kept here for you.' : feedMode === 'following' ? 'Follow developers to see their posts here.' : 'No posts yet. Be the first to share something.'}</div>`) + `<div id="fmorebox">${moreBtn()}</div>`;
     hydrateImgs();
   } catch (e) { fail(e, 'Could not load posts. Run round3.sql and round4.sql first.'); el.innerHTML = ''; }
 }
@@ -1108,7 +1138,7 @@ Object.assign(forms, {
 // =====================================================================
 
 // ---------- Dev tools ----------
-const TOOLS = ['JSON', 'Colour', 'Regex', 'Base64', 'JWT', 'Gradient'];
+const TOOLS = ['JSON', 'Colour', 'Regex', 'Base64', 'JWT', 'Gradient', 'Focus', 'Cheats'];
 let toolTab = 'JSON';
 function pgTools() {
   $('#pgbody').innerHTML = `<div class="d-flex gap-1 flex-wrap mb-3">${TOOLS.map(t => `<button class="btn btn-sm ${t === toolTab ? 'btn-primary' : 'btn-outline-primary'}" data-act="tool" data-t="${t}">${t}</button>`).join('')}</div><div id="toolbody" class="cardx"></div>`;
@@ -1134,12 +1164,14 @@ function toolRender() {
     Gradient: `<div class="row g-2 mb-2"><div class="col-4"><label class="small">Colour 1<input type="color" id="g_a" data-tin class="form-control form-control-color w-100" value="#7c5cff"></label></div><div class="col-4"><label class="small">Colour 2<input type="color" id="g_b" data-tin class="form-control form-control-color w-100" value="#f0529c"></label></div><div class="col-4"><label class="small">Colour 3<input type="color" id="g_c" data-tin class="form-control form-control-color w-100" value="#2bc4c4"></label></div></div>
       <div class="d-flex gap-2 align-items-center mb-2 flex-wrap"><select id="g_t" data-tin class="form-select form-select-sm w-auto"><option value="linear">Linear</option><option value="radial">Radial</option></select><label class="small flex-fill">Angle <input type="range" id="g_ang" data-tin class="form-range" min="0" max="360" value="120"></label><label class="small"><input type="checkbox" id="g_3" data-tin class="form-check-input" checked> 3 colours</label></div><div id="g_prev" style="height:120px;border-radius:12px"></div><div id="t_out" class="mt-2"></div>`
   };
-  b.innerHTML = H[toolTab]; toolUpdate();
+  b.innerHTML = H[toolTab] ?? extraTool(toolTab); toolUpdate();
 }
 const jsonSorted = v => Array.isArray(v) ? v.map(jsonSorted) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map(k => [k, jsonSorted(v[k])])) : v;
 let rxWorker = null, rxSeq = 0;
 function toolUpdate() {
   const g = id => document.getElementById(id);
+  if (toolTab === 'Cheats') return cheatUpdate();
+  if (toolTab === 'Focus') return;
   if (toolTab === 'JSON') { const t = g('j_in')?.value.trim(); if (!t) return toolOut('t_out', '<span class="text-secondary">Waiting for JSON…</span>'); try { const v = JSON.parse(t); toolOut('t_out', `<span class="ok">Valid JSON</span> · ${Array.isArray(v) ? v.length + ' items' : typeof v === 'object' && v ? Object.keys(v).length + ' keys' : typeof v}`); } catch (e) { toolOut('t_out', `<span class="bad">${esc(e.message)}</span>`); } }
   else if (toolTab === 'Colour') {
     let h = (g('c_hex').value || '').trim(); if (!h.startsWith('#')) h = '#' + h;
@@ -1363,6 +1395,7 @@ function colStart() {
   colJoin(room, true); history.replaceState(null, '', location.pathname + '#c=' + room); return room;
 }
 function colJoin(room, host) {
+  lsSet('cc_collab', true);
   colLeave(true); COL.room = room; COL.base = colFiles(); COL.need = !host; COL.first = !host;
   const ch = sb.channel('pg-' + room, { config: { broadcast: { self: false }, presence: { key: me.id } } });
   ch.on('broadcast', { event: 'edit' }, ({ payload }) => colRecv(payload))
@@ -1463,7 +1496,7 @@ function insertSnippet(i) {
 const CMD = { items: [], sel: 0 };
 function cmdList() {
   const play = view === 'play' && PG.s === 'ed', L = [
-    ['Home feed', () => { homeTab = 'feed'; go('discover'); }], ['Write a post', () => { homeTab = 'feed'; go('discover'); setTimeout(() => $('[name=body]')?.focus(), 500); }],
+    ['Notifications', () => openNotifs()], ['Coding challenges', () => { PG.s = 'learn'; go('play'); }], ['Daily challenge', () => chStart(CH[dailyIdx()].id)], ['Focus timer', () => { toolTab = 'Focus'; PG.s = 'tools'; go('play'); }], ['Cheat sheet (HTML, CSS, JS)', () => { toolTab = 'Cheats'; PG.s = 'tools'; go('play'); }], ['Saved posts', () => { homeTab = 'feed'; feedMode = 'saved'; go('discover'); }], ['Home feed', () => { homeTab = 'feed'; go('discover'); }], ['Write a post', () => { homeTab = 'feed'; go('discover'); setTimeout(() => $('[name=body]')?.focus(), 500); }],
     ['Find developers', () => { homeTab = 'dev'; go('discover'); }], ['Friends', () => go('friends')], ['Groups', () => { commTab = 'groups'; go('communities'); }], ['Code reviews', () => { commTab = 'reviews'; go('communities'); }],
     ['Playground editor', () => { PG.s = 'ed'; go('play'); }], ['My projects', () => { PG.s = 'mine'; go('play'); }], ['Made in Playground', () => { PG.s = 'gal'; go('play'); }],
     ['Dev tools: JSON, colours, regex, Base64, JWT, gradient', () => { PG.s = 'tools'; go('play'); }], ['My profile', () => go('profile')], ['Edit profile', () => go('edit')],
@@ -1508,7 +1541,7 @@ document.addEventListener('keydown', e => {
   if (((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') || (e.key === '/' && !typing && !e.ctrlKey && !e.metaKey)) { if (me) { e.preventDefault(); openCmd(); } return; }
   if (e.key === '?' && !typing && me) { e.preventDefault(); showShortcuts(); return; }
   if ((e.ctrlKey || e.metaKey) && view === 'play' && PG.s === 'ed') {
-    if (e.key === 'Enter') { e.preventDefault(); pgRun(); toast('Running'); } else if (e.key.toLowerCase() === 's') { e.preventDefault(); acts.pgsave(); }
+    if (e.key === 'Enter') { e.preventDefault(); bumpStreak(); pgRun(); toast('Running'); } else if (e.key.toLowerCase() === 's') { e.preventDefault(); acts.pgsave(); }
   }
 });
 
@@ -1578,5 +1611,238 @@ addEventListener('unhandledrejection', e => reportError('Promise: ' + (e.reason?
 // ---------- installable offline app ----------
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => { }));
 
+
+// =====================================================================
+// Round 5: notifications, saved posts, coding streak, screen-fit hint
+// =====================================================================
+
+// ---------- saved posts ----------
+Object.assign(acts, {
+  psave: async (d, el) => {
+    const on = d.saved === '1'; el = el || document.querySelector(`[data-act=psave][data-id="${CSS.escape(d.id)}"]`);
+    const r = on ? await sb.from('saved_posts').delete().eq('post_id', d.id) : await sb.from('saved_posts').insert({ post_id: d.id });
+    if (r.error) return fail(r.error, 'Could not save. Run round5.sql first.');
+    if (el) { el.dataset.saved = on ? '0' : '1'; el.textContent = on ? 'Save' : 'Saved'; el.classList.toggle('on', !on); }
+    toast(on ? 'Removed from saved' : 'Saved. Find it under Feed, Saved');
+    if (on && feedMode === 'saved') el?.closest('.fpost')?.remove();
+  }
+});
+
+// ---------- coding streak (kept on this device) ----------
+const dayKey = (t = Date.now()) => { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+function streakInfo() {
+  const s = lsGet('cc_streak', { last: '', n: 0, best: 0 }), today = dayKey(), yest = dayKey(Date.now() - 864e5);
+  return { n: s.last === today || s.last === yest ? s.n : 0, best: s.best, today: s.last === today };
+}
+function bumpStreak() {
+  const s = lsGet('cc_streak', { last: '', n: 0, best: 0 }), today = dayKey(); if (s.last === today) return;
+  s.n = s.last === dayKey(Date.now() - 864e5) ? s.n + 1 : 1; s.last = today; s.best = Math.max(s.best || 0, s.n); lsSet('cc_streak', s);
+  if (s.n > 1) toast('🔥 ' + s.n + '-day coding streak'); streakChip();
+}
+function streakChip() { const el = $('#streak'); if (!el) return; const s = streakInfo(); el.textContent = s.n ? '🔥 ' + s.n + '-day streak' : 'Run or save code to start a streak'; el.title = 'Best: ' + Math.max(s.best, s.n) + ' days'; }
+{ const _run = acts.pgrun, _save = acts.pgsave; acts.pgrun = (...x) => { bumpStreak(); return _run(...x); }; acts.pgsave = (...x) => { bumpStreak(); return _save(...x); }; }
+
+// ---------- notifications ----------
+const NOTE = { n: 0, chan: null, items: [] };
+const noteText = { like: 'liked your post', comment: 'commented on your post', follow: 'started following you', friend_request: 'sent you a friend request', friend_accept: 'accepted your friend request', review: 'commented on your code review' };
+function setBell(n) {
+  NOTE.n = Math.max(0, n); const b = $('#bellbadge'); if (b) { b.textContent = NOTE.n > 99 ? '99+' : NOTE.n; b.hidden = !NOTE.n; }
+  try { NOTE.n ? navigator.setAppBadge?.(NOTE.n) : navigator.clearAppBadge?.(); } catch { }
+}
+async function notifInit() {
+  if (NOTE.chan || !me) return;
+  try { const { data } = await sb.from('notifications').select('id').eq('read', false).limit(100); setBell((data || []).length); } catch { }
+  NOTE.chan = sb.channel('notif-' + me.id).on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications', filter: `user_id=eq.${me.id}` }, async p => {
+    const r = p.new, nm = (await nameMap([r.actor]))[r.actor]?.name || 'Someone', txt = nm + ' ' + (noteText[r.kind] || 'sent you an update');
+    setBell(NOTE.n + 1); if (r.kind !== 'friend_request') toast(txt);
+    sysNotify('CoderConnect', txt + (r.preview ? ': ' + r.preview : ''), 'n-' + r.id);
+    if ($('#legal')?.classList.contains('show') && $('#legalT')?.textContent === 'Notifications') openNotifs();
+  }).subscribe();
+}
+async function sysNotify(title, body, tag) {
+  if (!('Notification' in window) || Notification.permission !== 'granted' || !lsGet('cc_alerts', false) || document.visibilityState === 'visible') return;
+  try { const reg = await navigator.serviceWorker?.ready; if (reg?.showNotification) return reg.showNotification(title, { body, tag, icon: 'icon-192.png', badge: 'icon-192.png', data: { url: location.pathname } }); } catch { }
+  try { new Notification(title, { body, tag, icon: 'icon-192.png' }); } catch { }
+}
+async function openNotifs() {
+  $('#legalT').textContent = 'Notifications';
+  const box = $('#legalB'); if (!$('#legal').classList.contains('show')) box.innerHTML = '<div class="sk"></div><div class="sk"></div>';
+  bootstrap.Modal.getOrCreateInstance($('#legal')).show();
+  const { data, error } = await sb.from('notifications').select('id,actor,kind,ref,preview,read,created_at').order('created_at', { ascending: false }).limit(40);
+  if (error) { box.innerHTML = '<div class="empty">Could not load. Run round5.sql first.</div>'; return; }
+  NOTE.items = data || []; const names = await nameMap([...new Set(NOTE.items.map(x => x.actor).filter(Boolean))]);
+  const alerts = lsGet('cc_alerts', false) && 'Notification' in window && Notification.permission === 'granted';
+  box.innerHTML = `<div class="d-flex flex-wrap gap-2 mb-2"><button class="btn btn-sm btn-outline-primary" data-act="nalerts">Phone alerts: ${alerts ? 'on' : 'off'}</button>${NOTE.items.length ? '<button class="btn btn-sm btn-outline-secondary" data-act="nclear">Clear all</button>' : ''}</div>`
+    + (NOTE.items.length ? NOTE.items.map((x, i) => `<button type="button" class="nitem ${x.read ? '' : 'unread'}" data-act="nopen" data-i="${i}"><div><b>${esc(names[x.actor]?.name || 'Someone')}</b> ${esc(noteText[x.kind] || 'sent an update')}${x.preview ? `<div class="small fmut">${esc(x.preview)}</div>` : ''}</div><small class="fmut">${ago(x.created_at)}</small></button>`).join('') : '<div class="empty">Nothing yet. Likes, comments, follows and friend requests show up here.</div>')
+    + `<div class="small text-secondary mt-3">Alerts appear while CoderConnect is open or running in the background. When the app is fully closed, nothing can reach you without a paid push server.</div>`;
+  if (NOTE.items.some(x => !x.read)) { await sb.rpc('notif_read_all'); setBell(0); }
+}
+Object.assign(acts, {
+  bell: () => openNotifs(),
+  nopen: d => {
+    const x = NOTE.items[+d.i]; if (!x) return; bootstrap.Modal.getOrCreateInstance($('#legal')).hide();
+    if ((x.kind === 'like' || x.kind === 'comment') && x.ref) go('post', x.ref); else if (x.kind === 'review' && x.ref) go('review', x.ref);
+    else if (x.kind === 'friend_request') go('friends'); else if (x.actor) go('user', x.actor);
+  },
+  nclear: async () => { if (!confirm('Clear all notifications?')) return; const { error } = await sb.from('notifications').delete().eq('user_id', me.id); if (error) return fail(error); NOTE.items = []; setBell(0); openNotifs(); },
+  nalerts: async () => {
+    if (!('Notification' in window)) return toast('This browser cannot show alerts. Install the app from the browser menu.');
+    if (lsGet('cc_alerts', false) && Notification.permission === 'granted') { lsSet('cc_alerts', false); toast('Phone alerts off'); return openNotifs(); }
+    let perm = Notification.permission; if (perm === 'default') perm = await Notification.requestPermission();
+    if (perm === 'granted') { lsSet('cc_alerts', true); toast('Phone alerts on'); sysNotify('CoderConnect', 'Alerts are on', 'test'); } else toast('Alerts are blocked. Allow notifications for this site in your browser settings.');
+    openNotifs();
+  }
+});
+
+// ---------- screen fit hint: phones showing the desktop version of the page ----------
+function dskHint() {
+  try {
+    if (lsGet('cc_dsk_hint', false)) return;
+    if (matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 700 && innerWidth >= 800) {
+      banner('This looks like the desktop version of the page. For the phone layout, open the browser menu and untick Desktop site.', 'Got it', () => { lsSet('cc_dsk_hint', true); unbanner('dskbanner'); }, 'dskbanner');
+    }
+  } catch { }
+}
+addEventListener('load', () => setTimeout(dskHint, 2500));
+
+// =====================================================================
+// Round 6: coding challenges, version history, badges, focus timer, cheat sheet
+// =====================================================================
+const doneMap = () => lsGet('cc_done', {});
+const doneCount = () => Object.keys(doneMap()).filter(k => CH.some(c => c.id === k)).length;
+const dailyIdx = () => Math.floor((Date.now() - new Date().getTimezoneOffset() * 6e4) / 864e5) % CH.length;
+
+// ---------- challenges (HTML, CSS and JavaScript only; checked on your device) ----------
+const CH = [
+  { id: 'red-heading', t: 'Make the heading red', lvl: 'Easy', lang: 'css', goal: 'Use CSS so the h1 text is red.', hint: 'h1 { color: red; }',
+    html: '<h1>Hello coder</h1>\n', css: '/* style the h1 here */\n', js: '',
+    test: function () { const h = document.querySelector('h1'); if (!h) return 'Keep the h1 element.'; const m = getComputedStyle(h).color.match(/\d+/g).map(Number); return (m[0] > 200 && m[1] < 80 && m[2] < 80) || 'The heading is not red yet.'; } },
+  { id: 'make-list', t: 'Build a list', lvl: 'Easy', lang: 'html', goal: 'Make a bullet list (ul) with at least 3 items (li) that have text.', hint: '<ul><li>One</li><li>Two</li><li>Three</li></ul>',
+    html: '<h2>My favourite things</h2>\n<!-- add your list below -->\n', css: '', js: '',
+    test: function () { const l = [...document.querySelectorAll('ul li')].filter(x => x.textContent.trim()); return l.length >= 3 || 'Add at least 3 filled li items inside a ul.'; } },
+  { id: 'round-pic', t: 'Make a circle', lvl: 'Easy', lang: 'css', goal: 'Turn the square .pic into a perfect circle.', hint: 'border-radius: 50%;',
+    html: '<div class="pic"></div>\n', css: '.pic {\n  width: 120px;\n  height: 120px;\n  background: #7c5cff;\n}\n', js: '',
+    test: function () { const p = document.querySelector('.pic'); if (!p) return 'Keep the .pic element.'; const s = getComputedStyle(p), w = parseFloat(s.width), br = s.borderTopLeftRadius, v = parseFloat(br); return (br.indexOf('%') > -1 ? v >= 50 : v >= w / 2 - 0.5) || 'It is still a square or a rounded square.'; } },
+  { id: 'centre-box', t: 'Centre the box', lvl: 'Medium', lang: 'css', goal: 'Put the .box exactly in the middle of the screen, across and down.', hint: 'On body: display: flex; align-items: center; justify-content: center;',
+    html: '<div class="box">Hi</div>\n', css: 'body {\n  margin: 0;\n  height: 100vh;\n}\n.box {\n  width: 100px;\n  height: 100px;\n  background: #f0529c;\n}\n', js: '',
+    test: function () { const b = document.querySelector('.box'); if (!b) return 'Keep the .box element.'; const r = b.getBoundingClientRect(); return (Math.abs(r.left + r.width / 2 - innerWidth / 2) < 6 && Math.abs(r.top + r.height / 2 - innerHeight / 2) < 6) || 'The box is not in the exact centre yet.'; } },
+  { id: 'three-cols', t: 'Three columns', lvl: 'Medium', lang: 'css', goal: 'Make .grid show its boxes in exactly 3 equal columns using CSS grid.', hint: 'display: grid; grid-template-columns: repeat(3, 1fr);',
+    html: '<div class="grid">\n  <div>1</div><div>2</div><div>3</div>\n  <div>4</div><div>5</div><div>6</div>\n</div>\n', css: '.grid {\n}\n.grid div {\n  background: #7c5cff;\n  color: #fff;\n  padding: 16px;\n  text-align: center;\n}\n', js: '',
+    test: function () { const g = document.querySelector('.grid'); if (!g) return 'Keep the .grid element.'; const s = getComputedStyle(g); return (s.display === 'grid' && s.gridTemplateColumns.trim().split(/\s+/).length === 3) || 'Make .grid a grid with 3 columns.'; } },
+  { id: 'counter', t: 'Click counter', lvl: 'Easy', lang: 'js', goal: 'Each click on the button adds 1 to the number.', hint: 'let n = 0; btn.onclick = () => { n++; num.textContent = n; };',
+    html: '<button id="btn">Click me</button>\n<p>Clicks: <span id="n">0</span></p>\n', css: '', js: '// use document.getElementById("btn") and "n"\n',
+    test: function () { const b = document.getElementById('btn'), n = document.getElementById('n'); if (!b || !n) return 'Keep #btn and #n.'; b.click(); b.click(); b.click(); return n.textContent.trim() === '3' || 'After 3 clicks #n should show 3.'; } },
+  { id: 'dark-toggle', t: 'Dark mode switch', lvl: 'Medium', lang: 'js', goal: 'One click adds the class "dark" to the body, the next click removes it.', hint: 'btn.onclick = () => document.body.classList.toggle("dark");',
+    html: '<button id="t">Switch theme</button>\n<p>Dark mode test</p>\n', css: 'body.dark { background: #111; color: #fff; }\n', js: '',
+    test: function () { const b = document.getElementById('t'); if (!b) return 'Keep #t.'; const has = () => document.body.classList.contains('dark') || document.documentElement.classList.contains('dark'); b.click(); const on = has(); b.click(); return (on && !has()) || 'One click should turn dark on, the next should turn it off.'; } },
+  { id: 'add-item', t: 'Add to a list', lvl: 'Medium', lang: 'js', goal: 'Type something, press Add, and it appears as a new item in the list.', hint: 'const li = document.createElement("li"); li.textContent = input.value; list.append(li);',
+    html: '<input id="t" placeholder="New item">\n<button id="add">Add</button>\n<ul id="list"></ul>\n', css: '', js: '// when #add is clicked, add the text of #t to #list\n',
+    test: function () { const i = document.getElementById('t'), a = document.getElementById('add'), l = document.getElementById('list'); if (!i || !a || !l) return 'Keep #t, #add and #list.'; i.value = 'milk'; a.click(); const ok = [].some.call(l.children, x => x.textContent.indexOf('milk') > -1); i.value = 'eggs'; a.click(); return (ok && l.children.length === 2) || 'Clicking Add should add the typed text to #list as a new item each time.'; } },
+  { id: 'fizzbuzz', t: 'FizzBuzz', lvl: 'Hard', lang: 'js', goal: 'Write 1 to 15 into #out, separated by spaces. Use Fizz for multiples of 3, Buzz for 5, FizzBuzz for both.', hint: 'Loop i from 1 to 15. Check i % 15 first, then i % 3, then i % 5.',
+    html: '<p id="out"></p>\n', css: '', js: '// fill the paragraph with the FizzBuzz line\n',
+    test: function () { const o = document.getElementById('out'); if (!o) return 'Keep #out.'; const t = o.textContent.replace(/[\s,]+/g, ' ').trim(), want = '1 2 Fizz 4 Buzz Fizz 7 8 Fizz Buzz 11 Fizz 13 14 FizzBuzz'; return t === want || 'Expected: ' + want; } }
+];
+function pgLearn() {
+  const done = doneMap(), d = CH[dailyIdx()], card = (c, daily) => `<div class="cardx mb-2 ${daily ? 'daily' : ''}"><div class="d-flex justify-content-between align-items-start gap-2"><div><b>${done[c.id] ? '✓ ' : ''}${esc(c.t)}</b>${daily ? ' <span class="chip">Today</span>' : ''}<div class="small text-secondary">${esc(c.goal)}</div><div class="mt-1"><span class="chip">${c.lvl}</span> <span class="chip">${c.lang.toUpperCase()}</span></div></div><button class="btn btn-sm ${done[c.id] ? 'btn-outline-primary' : 'btn-primary'}" data-act="chstart" data-id="${c.id}">${done[c.id] ? 'Again' : 'Start'}</button></div></div>`;
+  $('#pgbody').innerHTML = `<div class="small text-secondary mb-2">Solved ${doneCount()} of ${CH.length}. Your code is checked right here on your device.</div><h3 class="h6">Daily challenge</h3>${card(d, true)}<h3 class="h6 mt-3">All challenges</h3>${CH.map(c => card(c)).join('')}`;
+}
+function chStart(id) {
+  const c = CH.find(x => x.id === id); if (!c) return;
+  if (PG.s !== 'ed' || view !== 'play') { PG.s = 'ed'; go('play'); }
+  histSnap('Before challenge');
+  Object.assign(PG, { html: c.html, css: c.css, js: c.js, title: c.t, id: null, cloudId: null, chal: c.id });
+  pgShow('ed'); pgTab(c.lang); chBar(); toast('Challenge: ' + c.t);
+}
+function chBar(msg) {
+  const el = $('#chbar'); if (!el) return; const c = CH.find(x => x.id === PG.chal);
+  if (!c) { el.innerHTML = ''; return; }
+  el.innerHTML = `<div class="cardx py-2 mb-2 chbar"><div class="d-flex justify-content-between gap-2 flex-wrap"><b>Challenge: ${esc(c.t)}</b><span class="chip">${c.lvl}</span></div><div class="small mb-2">${esc(c.goal)}</div><div id="chres" class="mb-2">${msg || ''}</div><div class="d-flex gap-1 flex-wrap"><button class="btn btn-sm btn-primary" data-act="chcheck">Check my answer</button><button class="btn btn-sm btn-outline-secondary" data-act="chhint">Hint</button><button class="btn btn-sm btn-outline-secondary" data-act="chquit">Close</button></div></div>`;
+}
+function chRun(c) {
+  return new Promise(res => {
+    const f = document.createElement('iframe'), nonce = Math.random().toString(36).slice(2); f.setAttribute('sandbox', 'allow-scripts'); f.setAttribute('aria-hidden', 'true'); f.tabIndex = -1;
+    f.style.cssText = 'position:fixed;left:-9999px;top:0;width:400px;height:400px;border:0;visibility:hidden';
+    const chk = `<script>addEventListener('load',function(){setTimeout(function(){var r;try{r=(${c.test.toString()})()}catch(e){r='Your code has an error: '+e.message}parent.postMessage({ccChk:'${nonce}',r:r===true?true:String(r)},'*')},250)})<\/script>`;
+    let fin = false; const end = v => { if (fin) return; fin = true; removeEventListener('message', h); clearTimeout(t); f.remove(); res(v); };
+    const h = e => { if (e.source === f.contentWindow && e.data?.ccChk === nonce) end(e.data.r); };
+    addEventListener('message', h); const t = setTimeout(() => end('Nothing answered. Check your JavaScript for errors or endless loops.'), 4000);
+    f.srcdoc = pgDoc(PG.html, PG.css, PG.js).replace(/<\/body><\/html>$/, chk + '</body></html>'); document.body.append(f);
+  });
+}
+Object.assign(acts, {
+  chstart: d => chStart(d.id),
+  chcheck: async () => {
+    const c = CH.find(x => x.id === PG.chal); if (!c) return; const res = $('#chres'); if (res) res.innerHTML = '<span class="text-secondary">Checking…</span>';
+    const r = await chRun(c);
+    if (r === true) {
+      const m = doneMap(), first = !m[c.id]; m[c.id] = Date.now(); lsSet('cc_done', m); bumpStreak();
+      const nxt = CH.find(x => !m[x.id]);
+      chBar(`<div class="ok">Solved! ${first ? 'First time. ' : ''}${doneCount()} of ${CH.length} done.</div>${nxt ? `<button class="btn btn-sm btn-outline-primary mt-1" data-act="chstart" data-id="${nxt.id}">Next: ${esc(nxt.t)}</button>` : '<div class="small">You solved them all. New badge unlocked.</div>'}`);
+    } else if ($('#chres')) $('#chres').innerHTML = `<div class="bad">Not yet: ${esc(r)}</div>`;
+  },
+  chhint: () => { const c = CH.find(x => x.id === PG.chal); if (c && $('#chres')) $('#chres').innerHTML = `<div class="small">Hint: <code>${esc(c.hint)}</code></div>`; },
+  chquit: () => { PG.chal = null; chBar(); }
+});
+
+// ---------- version history for the Playground (on this device) ----------
+const histAll = () => lsGet('cc_pg_hist', {});
+function histSnap(note) {
+  try {
+    if (!PG.html && !PG.css && !PG.js) return; const all = histAll(), k = PG.id || 'draft', L = all[k] || [], s = { at: Date.now(), note, html: PG.html, css: PG.css, js: PG.js };
+    if (L[0] && L[0].html === s.html && L[0].css === s.css && L[0].js === s.js) return;
+    L.unshift(s); all[k] = L.slice(0, 10); const ks = Object.keys(all); if (ks.length > 25) delete all[ks[0]]; lsSet('cc_pg_hist', all);
+  } catch { }
+}
+function histPanel() {
+  const p = $('#pghist'); if (!p) return; const L = histAll()[PG.id || 'draft'] || [];
+  p.innerHTML = `<div class="d-flex justify-content-between align-items-center mb-2"><b>Version history</b><button class="btn btn-sm btn-outline-secondary" data-act="histsnap">Save a version now</button></div>` + (L.length ? L.map((s, i) => `<div class="d-flex justify-content-between align-items-center gap-2 py-1 border-bottom"><div class="small"><b>${esc(s.note)}</b> · ${ago(s.at)} · ${(s.html.length + s.css.length + s.js.length).toLocaleString()} characters</div><span class="d-flex gap-1"><button class="btn btn-sm btn-outline-primary" data-act="histrestore" data-i="${i}">Restore</button><button class="btn btn-sm btn-outline-secondary" data-act="histdel" data-i="${i}">Delete</button></span></div>`).join('') : '<div class="small text-secondary">No versions yet. A version is kept each time you press Save, before you load a template, and before a challenge. The last 10 are kept on this device.</div>');
+}
+Object.assign(acts, {
+  pghist: () => { const p = $('#pghist'); if (!p) return; p.hidden = !p.hidden; if (!p.hidden) histPanel(); },
+  histsnap: () => { histSnap('Saved by hand'); histPanel(); toast('Version saved'); },
+  histrestore: d => { const s = (histAll()[PG.id || 'draft'] || [])[+d.i]; if (!s) return; histSnap('Before restore'); Object.assign(PG, { html: s.html, css: s.css, js: s.js }); pgSyncEditors(); pgRun(); colState(); histPanel(); toast('Version restored'); },
+  histdel: d => { const all = histAll(), k = PG.id || 'draft'; (all[k] || []).splice(+d.i, 1); lsSet('cc_pg_hist', all); histPanel(); }
+});
+
+// ---------- badges on your profile ----------
+const BADGES = [
+  ['First post', '✍️', 'Share your first post', s => s.posts >= 1], ['Followed', '👥', 'Get 5 followers', s => s.followers >= 5], ['Loved', '💜', 'Get 10 likes on your posts', s => s.likes >= 10],
+  ['On fire', '🔥', 'Reach a 7-day coding streak', () => streakInfo().best >= 7 || streakInfo().n >= 7], ['Solver', '🧩', 'Solve 3 challenges', () => doneCount() >= 3], ['Master', '🏆', 'Solve every challenge', () => doneCount() >= CH.length],
+  ['Team coder', '🤝', 'Join or start a live session', () => !!lsGet('cc_collab', false)], ['Focused', '⏱️', 'Finish 4 focus sessions', () => lsGet('cc_focus_total', 0) >= 4]];
+function badgesHtml(st) {
+  const s = { posts: st?.posts || 0, followers: st?.followers || 0, likes: st?.likes || 0 }, got = BADGES.filter(b => b[3](s)), lock = BADGES.filter(b => !b[3](s));
+  return `<section class="pfc pfsec"><h2>Badges <span class="small fmut">${got.length} of ${BADGES.length}</span></h2><div class="badges">${got.map(b => `<span class="bdg on" title="${esc(b[2])}">${b[1]} ${esc(b[0])}</span>`).join('')}${lock.map(b => `<span class="bdg" title="${esc(b[2])}">🔒 ${esc(b[0])}<small>${esc(b[2])}</small></span>`).join('')}</div><div class="small fmut mt-2">Streak, challenge and focus badges are counted on this device.</div></section>`;
+}
+
+// ---------- focus timer + cheat sheet (Tools tab) ----------
+const TITLE0 = document.title, FOC = { mode: 'Focus', len: 1500, left: 1500, end: 0, run: false, iv: null };
+const focFmt = s => String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+function focPaint() { const e = $('#foc_t'); if (e) e.textContent = focFmt(FOC.left); const m = $('#foc_m'); if (m) m.textContent = FOC.mode + (FOC.run ? ' · running' : ' · paused'); const b = $('#foc_go'); if (b) b.textContent = FOC.run ? 'Pause' : 'Start'; const n = $('#foc_n'); if (n) n.textContent = (lsGet('cc_focus_day', { d: '', n: 0 }).d === dayKey() ? lsGet('cc_focus_day').n : 0); document.title = FOC.run ? focFmt(FOC.left) + ' · ' + FOC.mode : TITLE0; }
+function focTick() { if (FOC.run) { FOC.left = Math.max(0, Math.round((FOC.end - Date.now()) / 1000)); if (!FOC.left) focDone(); } focPaint(); }
+function focDone() {
+  FOC.run = false; clearInterval(FOC.iv); FOC.iv = null; FOC.left = FOC.len;
+  if (FOC.mode === 'Focus') { const d = lsGet('cc_focus_day', { d: '', n: 0 }), n = (d.d === dayKey() ? d.n : 0) + 1; lsSet('cc_focus_day', { d: dayKey(), n }); lsSet('cc_focus_total', lsGet('cc_focus_total', 0) + 1); bumpStreak(); }
+  toast(FOC.mode === 'Focus' ? 'Focus session done. Take a break.' : 'Break over. Back to coding.'); sysNotify('CoderConnect', FOC.mode === 'Focus' ? 'Focus session done' : 'Break over', 'focus');
+  try { const c = new (window.AudioContext || window.webkitAudioContext)(), o = c.createOscillator(), g = c.createGain(); o.connect(g); g.connect(c.destination); o.frequency.value = 880; g.gain.setValueAtTime(.15, c.currentTime); g.gain.exponentialRampToValueAtTime(.001, c.currentTime + .6); o.start(); o.stop(c.currentTime + .6); } catch { }
+  focPaint();
+}
+Object.assign(acts, {
+  focgo: () => { if (FOC.run) { FOC.run = false; clearInterval(FOC.iv); FOC.iv = null; } else { FOC.run = true; FOC.end = Date.now() + FOC.left * 1000; clearInterval(FOC.iv); FOC.iv = setInterval(focTick, 1000); if ('Notification' in window && Notification.permission === 'default' && lsGet('cc_alerts', false)) Notification.requestPermission(); } focTick(); },
+  focreset: () => { FOC.run = false; clearInterval(FOC.iv); FOC.iv = null; FOC.left = FOC.len; focPaint(); },
+  focset: d => { FOC.mode = d.m; FOC.len = FOC.left = +d.min * 60; FOC.run = false; clearInterval(FOC.iv); FOC.iv = null; focPaint(); }
+});
+const CHEAT = [
+  ['HTML', 'Link', '<a href="https://example.com">Text</a>'], ['HTML', 'Image', '<img src="photo.jpg" alt="Description">'], ['HTML', 'Form with input', '<form>\n  <input name="email" placeholder="Email">\n  <button>Send</button>\n</form>'], ['HTML', 'List', '<ul>\n  <li>One</li>\n  <li>Two</li>\n</ul>'], ['HTML', 'Table', '<table>\n  <tr><th>Name</th><th>Score</th></tr>\n  <tr><td>Ann</td><td>10</td></tr>\n</table>'],
+  ['CSS', 'Centre with flexbox', 'display: flex;\nalign-items: center;\njustify-content: center;'], ['CSS', 'Grid with 3 columns', 'display: grid;\ngrid-template-columns: repeat(3, 1fr);\ngap: 12px;'], ['CSS', 'Round corners', 'border-radius: 12px;'], ['CSS', 'Shadow', 'box-shadow: 0 4px 14px rgba(0,0,0,.25);'], ['CSS', 'Hover effect', 'button:hover {\n  transform: scale(1.05);\n}'], ['CSS', 'Media query (phones)', '@media (max-width: 600px) {\n  .card { width: 100%; }\n}'], ['CSS', 'Gradient background', 'background: linear-gradient(135deg, #7c5cff, #f0529c);'], ['CSS', 'Transition', 'transition: all .25s ease;'], ['CSS', 'Animation', '@keyframes pulse {\n  50% { transform: scale(1.1); }\n}\n.dot { animation: pulse 1s infinite; }'], ['CSS', 'Variables', ':root { --main: #7c5cff; }\n.btn { background: var(--main); }'],
+  ['JS', 'Select an element', 'const el = document.querySelector(".box");'], ['JS', 'Click event', 'el.addEventListener("click", () => {\n  console.log("clicked");\n});'], ['JS', 'Change text', 'el.textContent = "New text";'], ['JS', 'Toggle a class', 'el.classList.toggle("active");'], ['JS', 'Create an element', 'const li = document.createElement("li");\nli.textContent = "Item";\nlist.append(li);'], ['JS', 'Loop', 'for (let i = 0; i < 5; i++) {\n  console.log(i);\n}'], ['JS', 'Array map', 'const doubled = [1, 2, 3].map(n => n * 2);'], ['JS', 'Array filter', 'const big = [1, 5, 9].filter(n => n > 4);'], ['JS', 'Timer', 'setInterval(() => {\n  console.log("tick");\n}, 1000);'], ['JS', 'Save in localStorage', 'localStorage.setItem("name", "Ann");\nconst name = localStorage.getItem("name");'], ['JS', 'Fetch JSON', 'const res = await fetch(url);\nconst data = await res.json();'], ['JS', 'Random number 1 to 10', 'Math.floor(Math.random() * 10) + 1']];
+function extraTool(t) {
+  if (t === 'Focus') return `<div class="text-center"><div id="foc_t" class="foctime">${focFmt(FOC.left)}</div><div id="foc_m" class="small text-secondary mb-2"></div><div class="d-flex gap-2 justify-content-center flex-wrap mb-3"><button id="foc_go" class="btn btn-primary" data-act="focgo">Start</button><button class="btn btn-outline-secondary" data-act="focreset">Reset</button></div><div class="d-flex gap-1 justify-content-center flex-wrap"><button class="btn btn-sm btn-outline-primary" data-act="focset" data-m="Focus" data-min="25">Focus 25</button><button class="btn btn-sm btn-outline-primary" data-act="focset" data-m="Short break" data-min="5">Break 5</button><button class="btn btn-sm btn-outline-primary" data-act="focset" data-m="Long break" data-min="15">Break 15</button></div><div class="small text-secondary mt-3">Focus sessions finished today: <b id="foc_n">0</b>. The timer keeps running while you use other pages, and the time shows in the tab title.</div></div>${setTimeout(focPaint, 0) && ''}`;
+  if (t === 'Cheats') return `<input id="ch_q" data-tin class="form-control mb-2" placeholder="Search, e.g. flex, click, grid" autocomplete="off" spellcheck="false"><div id="t_out"></div>`;
+  return '';
+}
+function cheatUpdate() {
+  const q = ($('#ch_q')?.value || '').toLowerCase().trim().split(/\s+/).filter(Boolean), L = CHEAT.filter(([c, t, k]) => q.every(w => (c + ' ' + t + ' ' + k).toLowerCase().includes(w)));
+  toolOut('t_out', L.length ? L.map(([c, t, k]) => `<button type="button" class="cheat" data-act="tcopy" data-v="${esc(k)}"><b>${esc(t)}</b> <span class="chip">${c}</span><code>${esc(k)}</code></button>`).join('') + '<div class="small text-secondary">Tap an item to copy it.</div>' : '<div class="small text-secondary">Nothing matches.</div>');
+}
 
 boot();
