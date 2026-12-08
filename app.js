@@ -98,7 +98,7 @@ function go(v, arg) {
 }
 
 // ---------- discover ----------
-let homeTab = 'feed', feedMode = 'all';
+let homeTab = 'feed', feedMode = 'all', feedTag = '';
 async function vDiscover(opts = {}) {
   if (opts.q !== undefined || opts.nearby) homeTab = 'dev';
   app.innerHTML = `<div class="seg"><button data-act="htab" data-t="feed" class="${homeTab === 'feed' ? 'on' : ''}">Feed</button><button data-act="htab" data-t="dev" class="${homeTab === 'dev' ? 'on' : ''}">Developers</button></div><div id="home"></div>`;
@@ -330,7 +330,7 @@ if (!PG.html && !PG.css && !PG.js) Object.assign(PG, TPL['Change the Colour']())
 const saveDraft = () => lsSet('cc_pg_draft', { tab: PG.tab, tpl: PG.tpl, title: PG.title, id: PG.id, cloudId: PG.cloudId, html: PG.html, css: PG.css, js: PG.js, b: PG.b });
 
 // ---------- loop guard: an endless loop in your code stops with a message instead of freezing the page ----------
-const LOOPGUARD = '<script>var __n=0;function __lg(){if(++__n>1e7)throw new Error("A loop ran too long and was stopped")}setInterval(function(){__n=0},400)<\/script>';
+const LOOPGUARD = '<script>var __n=0;function __lg(){if(++__n>1e7)throw new Error("A loop ran too long and was stopped")}setInterval(function(){__n=0},400);(function(){function s(a){try{return typeof a==="object"?JSON.stringify(a):String(a)}catch(e){return String(a)}}["log","info","warn","error"].forEach(function(k){var o=console[k];console[k]=function(){parent.postMessage({ccLog:[k,[].slice.call(arguments).map(s).join(" ").slice(0,500)]},"*");try{o.apply(console,arguments)}catch(e){}}})})()<\/script>';
 function guardJs(src) {
   let out = '', i = 0; const n = src.length, ws = ch => /\s/.test(ch || ''), idc = ch => /[A-Za-z0-9_$.]/.test(ch || '');
   while (i < n) {
@@ -356,7 +356,12 @@ function guardJs(src) {
   return out;
 }
 const guardHtml = h => String(h).replace(/(<script(?![^>]*\bsrc\s*=)[^>]*>)([\s\S]*?)(<\/script>)/gi, (m, o, b, c) => o + guardJs(b) + c);
-const pgDoc = (h, c, j, scripts = true) => `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:"><style>${String(c).replace(/<\/style/gi, '<\\/style')}</style>${scripts ? LOOPGUARD : ''}</head><body>${scripts ? guardHtml(h) : h}${scripts ? `<script>onerror=function(m,s,l){parent.postMessage({ccErr:m+(l?' (line '+l+')':'')},'*')};addEventListener('unhandledrejection',function(e){parent.postMessage({ccErr:String(e.reason)},'*')})<\/script><script>${guardJs(String(j)).replace(/<\/script/gi, '<\\/script')}<\/script>` : ''}</body></html>`;
+const pgDoc = (h, c, j, scripts = true) => {
+  const head = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:"><style>${String(c).replace(/<\/style/gi, '<\\/style')}</style>${scripts ? LOOPGUARD : ''}</head><body>${scripts ? guardHtml(h) : h}`;
+  if (!scripts) return head + '</body></html>';
+  const off = head.split('\n').length - 1;      // lines before the learner's JavaScript, so error line numbers match their own code
+  return head + `<script>onerror=function(m,s,l){var u=l-${off};parent.postMessage({ccErr:m+(u>0?' (line '+u+')':'')},'*')};addEventListener('unhandledrejection',function(e){parent.postMessage({ccErr:String(e.reason)},'*')})<\/script><script>${guardJs(String(j)).replace(/<\/script/gi, '<\\/script')}<\/script></body></html>`;
+};
 const slug = t => (t || 'project').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'project';
 const exportFiles = () => [{ n: 'index.html', d: `<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,initial-scale=1">\n<title>${esc(PG.title)}</title>\n<link rel="stylesheet" href="style.css">\n</head>\n<body>\n${PG.html}\n<script src="script.js"><\/script>\n</body>\n</html>\n` }, { n: 'style.css', d: PG.css }, { n: 'script.js', d: PG.js }];
 const shareUrl = id => `${location.origin}${location.pathname}#p=${id}`;
@@ -375,14 +380,14 @@ function pgEditor() {
   const b = PG.b, rng = (k, l, mn, mx) => `<label class="small">${l}<input type="range" class="form-range" data-b="${k}" min="${mn}" max="${mx}" value="${b[k]}"></label>`, col = (k, l) => `<label class="small d-block">${l}<input type="color" class="form-control form-control-color w-100" data-b="${k}" value="${b[k]}"></label>`, chk = (k, l) => `<label class="small me-3"><input type="checkbox" class="form-check-input" data-b="${k}" ${b[k] ? 'checked' : ''}> ${l}</label>`;
   $('#pgbody').innerHTML = `<div class="d-flex gap-2 mb-2"><input class="form-control" data-pgtitle value="${esc(PG.title)}" maxlength="60" aria-label="Project name"><select class="form-select w-auto" data-pgtpl aria-label="Template">${[['Tiny starters', Object.keys(TINY)], ['Bigger builds', Object.keys(TPL).filter(k => !(k in TINY))]].map(([g, a]) => `<optgroup label="${g}">${a.map(k => `<option ${k === PG.tpl ? 'selected' : ''}>${k}</option>`).join('')}</optgroup>`).join('')}</select></div>
   <div class="d-flex gap-1 flex-wrap mb-2"><button class="btn btn-sm btn-primary" data-act="pgrun">Run</button><button class="btn btn-sm btn-primary" data-act="pgsave">Save</button><button class="btn btn-sm btn-outline-primary" data-act="pgpublish">Publish</button><button class="btn btn-sm btn-outline-secondary" data-act="pgreset">Reset</button><button class="btn btn-sm btn-outline-secondary" data-act="pgclear">Clear</button><button class="btn btn-sm btn-outline-secondary" data-act="pgfs">Fullscreen</button>
-  <select class="form-select form-select-sm w-auto" data-pgexp aria-label="Export"><option value="">Download…</option><option value="html">HTML file</option><option value="css">CSS file</option><option value="js">JS file</option><option value="zip">ZIP (all 3)</option></select><button class="btn btn-sm btn-outline-secondary" data-act="pgbuild">Visual builder</button><button class="btn btn-sm btn-outline-secondary" data-act="pghelp">Helper</button><button class="btn btn-sm btn-outline-secondary" data-act="pgcollab">Collaborate</button><button class="btn btn-sm btn-outline-secondary" data-act="pghist">History</button><span class="chip align-self-center" id="streak"></span></div>
+  <select class="form-select form-select-sm w-auto" data-pgexp aria-label="Export"><option value="">Download…</option><option value="html">HTML file</option><option value="css">CSS file</option><option value="js">JS file</option><option value="zip">ZIP (all 3)</option></select><button class="btn btn-sm btn-outline-secondary" data-act="pgbuild">Visual builder</button><button class="btn btn-sm btn-outline-secondary" data-act="pghelp">Helper</button><button class="btn btn-sm btn-outline-secondary" data-act="pgcollab">Collaborate</button><button class="btn btn-sm btn-outline-secondary" data-act="pghist">History</button><button class="btn btn-sm btn-outline-secondary" data-act="pgtidy">Tidy</button><span class="chip align-self-center" id="streak"></span></div>
   <div id="chbar"></div><div id="pghist" class="cardx mb-2" hidden></div><div id="pghelp" class="cardx" hidden></div><div id="pgcollab" class="cardx" hidden></div>
   <div id="pgbuilder" class="cardx" hidden><div class="small text-secondary mb-2">Moving a control rewrites the HTML and CSS below. Your edits in the code editor are kept until you move a control again.</div><div class="row g-2"><div class="col-6 col-md-3">${col('wall', 'Walls')}</div><div class="col-6 col-md-3">${col('rc', 'Roof')}</div><div class="col-6 col-md-3">${col('bg', 'Background')}</div>
   <div class="col-6 col-md-3"><label class="small">Roof<select class="form-select form-select-sm" data-b="roof">${['gable', 'hip', 'flat', 'none'].map(r => `<option ${b.roof === r ? 'selected' : ''}>${r}</option>`).join('')}</select></label></div>
   <div class="col-6 col-md-3">${rng('w', 'Width', 100, 380)}</div><div class="col-6 col-md-3">${rng('h', 'Floor height', 60, 150)}</div><div class="col-6 col-md-3">${rng('floors', 'Floors', 1, 12)}</div><div class="col-6 col-md-3">${rng('win', 'Windows per floor', 0, 4)}</div><div class="col-6 col-md-3">${rng('sh', 'Shadow', 0, 60)}</div>
   <div class="col-12 col-md-9 pt-3">${chk('door', 'Door')}${chk('balc', 'Balconies')}${chk('light', 'Lights on')}</div></div></div>
   <div class="pgwrap" id="pgwrap"><div class="pgprev" id="pgprev"><div class="d-flex gap-1 mb-2 flex-wrap">${['mobile', 'tablet', 'desktop'].map(d => `<button class="btn btn-sm btn-outline-secondary" data-act="pgdev" data-d="${d}">${d[0].toUpperCase() + d.slice(1)}</button>`).join('')}<button class="btn btn-sm btn-outline-secondary" data-act="pgrun">Refresh</button><button class="btn btn-sm btn-outline-secondary" data-act="pgauto" id="pgautob"></button></div>
-  <div class="pgbox" id="pgbox"><iframe id="pgf" sandbox="allow-scripts" title="Live preview"></iframe></div><div id="pgerr"></div></div>
+  <div class="pgbox" id="pgbox"><iframe id="pgf" sandbox="allow-scripts" title="Live preview"></iframe></div><div id="pgerr"></div><div id="pgconw" class="pgconw" hidden><div class="d-flex justify-content-between align-items-center"><b class="small">Console</b><button type="button" class="btn btn-sm btn-link p-0" data-act="concl">Clear</button></div><div id="pgcon" class="pgcon" aria-live="polite"></div></div></div>
   <div class="seg" id="pgtabs">${[['html', 'HTML'], ['css', 'CSS'], ['js', 'JavaScript']].map(([k, l]) => `<button data-act="pgtab" data-t="${k}">${l}</button>`).join('')}</div>
   <div id="pged">${['html', 'css', 'js'].map(k => `<textarea class="code" data-pgcode="${k}" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="${k} code">${esc(PG[k])}</textarea>`).join('')}<div class="symbar" id="pgsym"></div></div></div>`;
   pgTab(PG.tab); pgDev(PG.dev); autoBtn(); streakChip(); chBar(); pgRun();
@@ -395,8 +400,14 @@ function pgTab(t) {
   const w = $('#pgwrap'); if (w) w.dataset.t = t; pgSyms();
 }
 function pgDev(d) { PG.dev = d; const f = $('#pgf'); if (f) f.style.width = { mobile: '375px', tablet: '768px', desktop: '100%' }[d]; document.querySelectorAll('[data-act=pgdev]').forEach(x => x.classList.toggle('active', x.dataset.d === d)); }
-function pgRun() { const f = $('#pgf'); if (!f) return; $('#pgerr').innerHTML = ''; f.srcdoc = pgDoc(PG.html, PG.css, PG.js); saveDraft(); }
-window.addEventListener('message', e => { const f = $('#pgf') || $('#pgvf'); if (f && e.source === f.contentWindow && typeof e.data?.ccErr === 'string') { const o = $('#pgerr'); if (o) o.innerHTML = `<div class="pgerr">JavaScript error: ${esc(e.data.ccErr.slice(0, 300))}</div>`; } });
+function pgRun() { const f = $('#pgf'); if (!f) return; $('#pgerr').innerHTML = ''; conClear(); f.srcdoc = pgDoc(PG.html, PG.css, PG.js); saveDraft(); }
+function conClear() { const w = $('#pgconw'); if (w) { w.hidden = true; $('#pgcon').innerHTML = ''; } }
+function conAdd(level, text) {
+  const w = $('#pgconw'), b = $('#pgcon'); if (!w || !b) return; w.hidden = false;
+  const d = document.createElement('div'); d.className = 'conl ' + level; d.textContent = text; b.append(d); while (b.children.length > 200) b.firstChild.remove(); b.scrollTop = b.scrollHeight;
+}
+window.addEventListener('message', e => { const pf = $('#pgf'); if (pf && e.source === pf.contentWindow && Array.isArray(e.data?.ccLog)) conAdd(String(e.data.ccLog[0]), String(e.data.ccLog[1])); });
+window.addEventListener('message', e => { const f = $('#pgf') || $('#pgvf'); if (f && e.source === f.contentWindow && typeof e.data?.ccErr === 'string') { const o = $('#pgerr'); if (o) o.innerHTML = `<div class="pgerr">JavaScript error: ${esc(e.data.ccErr.slice(0, 300))}</div>`; conAdd('error', e.data.ccErr.slice(0, 300)); } });
 function pgSyncEditors() { document.querySelectorAll('[data-pgcode]').forEach(x => x.value = PG[x.dataset.pgcode]); }
 function pgLoadTpl(name) { histSnap('Before template'); Object.assign(PG, TPL[name](), { tpl: name }); pgSyncEditors(); pgRun(); colState(); }
 
@@ -658,7 +669,7 @@ async function vPost(id) {
   if (!p) { app.innerHTML = '<div class="empty">This post no longer exists.<br><button class="btn btn-primary btn-sm mt-2" data-act="nav" data-v="discover">Back to Home</button></div>'; return; }
   const [names, lk] = await Promise.all([nameMap([p.author, ...(cm || []).map(c => c.author)]), sb.from('feed_likes').select('post_id').eq('post_id', id).eq('user_id', me.id)]);
   app.innerHTML = `<div class="mb-2"><button class="btn btn-sm btn-outline-secondary" data-act="nav" data-v="discover">Back</button></div>${postCard(p, names, new Set((lk.data || []).map(x => x.post_id)))}
-  <div class="sec">Comments</div>${(cm || []).map(c => `<div class="cardx py-2"><div class="d-flex justify-content-between align-items-center"><small class="text-secondary" role="button" data-act="user" data-id="${c.author}">${esc(names[c.author]?.name || 'Developer')}</small>${c.author === me.id ? `<button class="fact" data-act="pcdel" data-id="${c.id}" data-pid="${id}">Delete</button>` : ''}</div><div class="fbody mb-0">${esc(c.body)}</div></div>`).join('') || '<p class="text-secondary">No comments yet.</p>'}
+  <div class="sec">Comments</div>${(cm || []).map(c => `<div class="cardx py-2"><div class="d-flex justify-content-between align-items-center"><small class="text-secondary" role="button" data-act="user" data-id="${c.author}">${esc(names[c.author]?.name || 'Developer')}</small>${c.author === me.id ? `<button class="fact" data-act="pcdel" data-id="${c.id}" data-pid="${id}">Delete</button>` : ''}</div><div class="fbody mb-0">${rich(c.body)}</div></div>`).join('') || '<p class="text-secondary">No comments yet.</p>'}
   <form data-form="pcomment" data-id="${id}" class="d-flex gap-2 mt-2"><input class="form-control" name="body" maxlength="500" placeholder="Write a comment" required autocomplete="off"><button class="btn btn-primary">Post</button></form>`;
   hydrateImgs();
 }
@@ -799,7 +810,7 @@ async function adjustAvatar(file) {
 // =====================================================================
 // Round 4 (part 1): scale fixes, thumbnails, code posts, chat paging, code reviews. Needs round4.sql.
 // =====================================================================
-const APP_VERSION = '2026-12-08.2';
+const APP_VERSION = '2026-12-08.4';
 const PAGE = 15;
 let commTab = 'groups', LP = { n: 0, last: null }, chatMore = false;
 const CODE = {};                       // post id -> { lang, code }, used by Run / Fork / Copy
@@ -946,7 +957,7 @@ function postCard(p, names, liked, saved = new Set()) {
   return `<div class="fpost" data-post="${p.id}"><div class="d-flex justify-content-between align-items-center mb-2">
     <div class="d-flex align-items-center gap-2" role="button" data-act="user" data-id="${p.author}">${avatar(n.name, n.avatar_url)}<div><b>${esc(n.name || 'Developer')}</b><div class="small fmut">${n.username ? '@' + esc(n.username) + ' · ' : ''}${ago(p.created_at)}</div></div></div>
     ${mine ? `<button class="fact" data-act="pdel" data-id="${p.id}" data-path="${esc(p.image_path || '')}">Delete</button>` : `<button class="fact" data-act="preport" data-id="${p.id}">Report</button>`}</div>
-    ${p.body ? `<div class="fbody">${esc(p.body)}</div>` : ''}
+    ${p.body ? `<div class="fbody">${rich(p.body)}</div>` : ''}
     ${p.image_path ? `<img class="postimg" loading="lazy" decoding="async" src="${esc(pubUrl(thumbOf(p.image_path)))}" data-full="${esc(p.image_path)}" data-bucket="post-images" alt="Post picture">` : ''}
     ${p.code ? `<div class="codewrap"><div class="codehead"><span>${{ html: 'HTML', css: 'CSS', js: 'JavaScript' }[p.code_lang] || ''}</span><span><button class="fact" data-act="prun" data-id="${p.id}">Run</button><button class="fact" data-act="pfork" data-id="${p.id}">Fork to Playground</button><button class="fact" data-act="pcopy" data-id="${p.id}">Copy</button></span></div><pre class="codeblk${long ? ' clip' : ''}"><code>${hl(p.code, p.code_lang)}</code></pre>${long ? `<button class="fact" data-act="pexpand">Show all ${lines.length} lines</button>` : ''}<div class="runbox" hidden></div></div>` : ''}
     <div class="d-flex gap-1 mt-2"><button class="fact ${lk ? 'on' : ''}" data-act="plike" data-id="${p.id}" data-liked="${lk ? 1 : 0}">♥ <span>${p.likes}</span></button><button class="fact" data-act="popen" data-id="${p.id}">Comments ${p.comments}</button><button class="fact" data-act="pshare" data-id="${p.id}">Share</button><button class="fact ${sv ? 'on' : ''}" data-act="psave" data-id="${p.id}" data-saved="${sv ? 1 : 0}">${sv ? 'Saved' : 'Save'}</button></div></div>`;
@@ -963,6 +974,10 @@ async function loadPosts(filter, before) {
   return data.map(p => postCard(p, names, liked, saved)).join('');
 }
 async function feedFilter() {
+  const base = await feedFilter0(); if (!feedTag) return base;
+  return q => base(q).ilike('body', '%#' + feedTag.replace(/_/g, '\\_') + '%');
+}
+async function feedFilter0() {
   if (feedMode === 'saved') { const { data } = await sb.from('saved_posts').select('post_id').order('created_at', { ascending: false }).limit(200); const ids = (data || []).map(x => x.post_id); return q => q.in('id', ids); }
   if (feedMode !== 'following') return q => q;
   const { data } = await sb.from('follows').select('followee').eq('follower', me.id).order('created_at', { ascending: false }).limit(200); // newest 200 followed people
@@ -975,7 +990,8 @@ async function vFeed() {
     <div id="codebox" hidden class="mb-2"><select class="form-select form-select-sm mb-2 w-auto" name="code_lang" aria-label="Code language"><option value="html">HTML</option><option value="css">CSS</option><option value="js">JavaScript</option></select><textarea class="form-control code tsm" name="code" rows="6" maxlength="4000" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="Paste or type your code (max 4000 characters)"></textarea></div>
     <div class="d-flex justify-content-between align-items-center gap-2 flex-wrap"><span class="d-flex gap-2"><label class="btn btn-sm btn-outline-primary mb-0">Add picture<input type="file" accept="image/jpeg,image/png,image/webp" hidden data-postimg></label><button type="button" class="btn btn-sm btn-outline-primary" data-act="ptogcode">Add code</button></span><button class="btn btn-sm btn-primary">Post</button></div></form>
     <div class="seg"><button data-act="fmode" data-m="all" class="${feedMode === 'all' ? 'on' : ''}">Everyone</button><button data-act="fmode" data-m="following" class="${feedMode === 'following' ? 'on' : ''}">Following</button><button data-act="fmode" data-m="saved" class="${feedMode === 'saved' ? 'on' : ''}">Saved</button></div>
-    <div id="feed"><div class="sk"></div><div class="sk"></div></div>`;
+    ${feedTag ? `<div class="mb-2"><span class="chip">Showing #${esc(feedTag)}</span> <button class="btn btn-sm btn-link" data-act="tagclr">Show everything</button></div>` : ''}<div id="feed"><div class="sk"></div><div class="sk"></div></div>`;
+  { const d = lsGet('cc_postdraft', ''); if (d && $('#home [name=body]')) $('#home [name=body]').value = d; }
   refreshFeed();
 }
 async function refreshFeed() {
@@ -1068,7 +1084,7 @@ Object.assign(forms, {
       if (postFile) { toast('Posting…'); path = await uploadPair('post-images', postFile); }
       const { error } = await sb.from('feed_posts').insert({ author: me.id, body, image_path: path, code: code || null, code_lang: code ? f.code_lang.value : null });
       if (error) { if (path) await sb.storage.from('post-images').remove([path, thumbOf(path)]); throw error; }
-      f.reset(); $('#codebox').hidden = true; postFile = null; showPostPrev(); refreshFeed();
+      f.reset(); lsSet('cc_postdraft', ''); $('#codebox').hidden = true; postFile = null; showPostPrev(); refreshFeed();
     } catch (e) { fail(e, e.message); }
   }
 });
@@ -1578,8 +1594,23 @@ function banner(msg, btn, fn, id = 'banner') {
   el.innerHTML = `<span>${esc(msg)}</span>${btn ? `<button type="button">${esc(btn)}</button>` : ''}`; if (btn) el.querySelector('button').onclick = fn;
 }
 const unbanner = id => document.getElementById(id)?.remove();
+let verNag = null;
+async function freshStart(v) {
+  // clear saved copies of the app so the reload really fetches the new files
+  try { sessionStorage.setItem('cc_vtry', v || '1'); } catch { }
+  try { const rs = await navigator.serviceWorker?.getRegistrations?.(); await Promise.all((rs || []).map(r => r.unregister())); } catch { }
+  try { const ks = await caches.keys(); await Promise.all(ks.map(k => caches.delete(k))); } catch { }
+  location.reload();
+}
 async function checkVersion() {
-  try { const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }); if (!r.ok) return; const j = await r.json(); if (j.v && j.v !== APP_VERSION) banner('A new version of CoderConnect is ready.', 'Refresh', () => location.reload()); } catch { }
+  try {
+    const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }); if (!r.ok) return; const j = await r.json();
+    if (!j.v || j.v === APP_VERSION || verNag === j.v) return;
+    let tried = null; try { tried = sessionStorage.getItem('cc_vtry'); } catch { }
+    if (tried === j.v) { verNag = j.v; return; }                 // already refreshed once for this version: do not nag again
+    banner('A new version of CoderConnect is ready.', 'Refresh', () => freshStart(j.v), 'banner');
+    const el = document.getElementById('banner'); if (el) { const x = document.createElement('button'); x.type = 'button'; x.textContent = 'Later'; x.style.background = '#ffffff22'; x.onclick = () => { verNag = j.v; unbanner('banner'); }; el.append(x); }
+  } catch { }
 }
 setInterval(checkVersion, 10 * 60e3); setTimeout(checkVersion, 15e3);
 addEventListener('offline', () => banner('You are offline. Saved pages still open; posting and chat wait for the connection.', null, null, 'offbanner'));
@@ -1844,5 +1875,95 @@ function cheatUpdate() {
   const q = ($('#ch_q')?.value || '').toLowerCase().trim().split(/\s+/).filter(Boolean), L = CHEAT.filter(([c, t, k]) => q.every(w => (c + ' ' + t + ' ' + k).toLowerCase().includes(w)));
   toolOut('t_out', L.length ? L.map(([c, t, k]) => `<button type="button" class="cheat" data-act="tcopy" data-v="${esc(k)}"><b>${esc(t)}</b> <span class="chip">${c}</span><code>${esc(k)}</code></button>`).join('') + '<div class="small text-secondary">Tap an item to copy it.</div>' : '<div class="small text-secondary">Nothing matches.</div>');
 }
+
+// =====================================================================
+// Round 7: console panel, tidy code, hashtags and mentions, post drafts, accessibility
+// =====================================================================
+const rich = t => esc(t)
+  .replace(/(^|[\s(])#([A-Za-z][A-Za-z0-9_]{1,29})\b/g, '$1<button type="button" class="tagbtn" data-act="htag" data-t="$2">#$2</button>')
+  .replace(/(^|[\s(])@([A-Za-z0-9_]{2,30})\b/g, '$1<button type="button" class="tagbtn" data-act="mention" data-u="$2">@$2</button>');
+Object.assign(acts, {
+  htag: d => { feedTag = d.t; feedMode = 'all'; homeTab = 'feed'; go('discover'); },
+  tagclr: () => { feedTag = ''; vFeed(); },
+  mention: async d => {
+    const { data } = await sb.from('public_profiles').select('id').eq('username', String(d.u).toLowerCase()).maybeSingle();
+    data?.id ? go('user', data.id) : toast('No developer with the username @' + d.u);
+  },
+  concl: () => conClear()
+});
+document.addEventListener('input', e => { const t = e.target; if (t.matches?.('textarea[name=body]') && t.form?.querySelector('#codebox')) lsSet('cc_postdraft', t.value.slice(0, 1000)); });
+
+// ---------- tidy: re-indent code without changing what it does ----------
+function tidyCss(s) {
+  let out = '', depth = 0, par = 0, i = 0, line = '';
+  const flush = () => { const t = line.trim(); if (t) out += '  '.repeat(depth) + t + '\n'; line = ''; };
+  while (i < s.length) {
+    const c = s[i];
+    if (c === '/' && s[i + 1] === '*') { const j = s.indexOf('*/', i + 2), e = j < 0 ? s.length : j + 2, standalone = !line.trim(); line += s.slice(i, e); i = e; if (standalone) flush(); continue; }
+    if (c === '"' || c === "'") { let j = i + 1; while (j < s.length && s[j] !== c) { if (s[j] === '\\') j++; j++; } line += s.slice(i, j + 1); i = j + 1; continue; }
+    if (c === '(') par++; else if (c === ')') par = Math.max(0, par - 1);
+    if (!par && c === '{') { line = line.trim() + ' {'; flush(); depth++; i++; continue; }
+    if (!par && c === '}') { flush(); depth = Math.max(0, depth - 1); line = '}'; flush(); if (!depth) out += '\n'; i++; continue; }
+    if (!par && c === ';') { line += ';'; flush(); i++; continue; }
+    if (/\s/.test(c)) { if (line && !/\s$/.test(line)) line += ' '; i++; continue; }
+    line += c; i++;
+  }
+  flush(); return out.replace(/\n{3,}/g, '\n\n').trim() + '\n';
+}
+function tidyJs(s) {
+  const lines = s.replace(/\t/g, '  ').split('\n'), out = [], stack = []; let inBlock = false, inTpl = false;
+  for (const raw of lines) {
+    const wasRaw = inTpl || inBlock, t = raw.trim(), br = []; let i = 0;
+    while (i < t.length) {
+      const c = t[i], d = t[i + 1];
+      if (inBlock) { if (c === '*' && d === '/') { inBlock = false; i += 2; continue; } i++; continue; }
+      if (inTpl) { if (c === '\\') { i += 2; continue; } if (c === '`') inTpl = false; i++; continue; }
+      if (c === '/' && d === '/') break; if (c === '/' && d === '*') { inBlock = true; i += 2; continue; }
+      if (c === '"' || c === "'") { let j = i + 1; while (j < t.length && t[j] !== c) { if (t[j] === '\\') j++; j++; } i = j + 1; continue; }
+      if (c === '`') { inTpl = true; i++; continue; }
+      if ('{[('.includes(c)) br.push(1); else if ('}])'.includes(c)) br.push(-1);
+      i++;
+    }
+    let lead = 0; if (!wasRaw) for (const ch of t) { if ('}])'.includes(ch)) lead++; else break; }
+    const pop = n => { while (n > 0) { if (!stack.length) return false; const take = Math.min(n, stack[stack.length - 1]); stack[stack.length - 1] -= take; n -= take; if (!stack[stack.length - 1]) stack.pop(); } return true; };
+    if (!pop(lead)) return null;
+    out.push(wasRaw ? raw.replace(/\s+$/, '') : t ? '  '.repeat(stack.length) + t : '');
+    let u = 0;
+    for (let k = wasRaw ? 0 : lead; k < br.length; k++) { if (br[k] > 0) u++; else if (u > 0) u--; else if (!pop(1)) return null; }
+    if (u > 0) stack.push(u);
+  }
+  return !stack.length && !inTpl && !inBlock ? out.join('\n').replace(/\n{3,}/g, '\n\n').trimEnd() + '\n' : null;
+}
+function tidyHtml(s) {
+  const VOID = /^(area|base|br|col|embed|hr|img|input|link|meta|source|track|wbr)$/i, lines = s.split('\n'), out = []; let depth = 0, raw = null;
+  for (const l of lines) {
+    const t = l.trim();
+    if (raw) { out.push(l.replace(/\s+$/, '')); if (new RegExp('</' + raw + '\\s*>', 'i').test(t)) { raw = null; depth = Math.max(0, depth - 1); } continue; }
+    if (!t) { out.push(''); continue; }
+    const lead = /^<\/\w/.test(t) ? 1 : 0; let opens = 0, closes = 0;
+    for (const m of t.matchAll(/<(\/?)([A-Za-z][\w-]*)[^>]*?(\/?)>/g)) { if (m[1]) closes++; else if (!VOID.test(m[2]) && !m[3]) opens++; }
+    const rm = /<(script|style|pre|textarea)\b[^>]*>(?![\s\S]*<\/\1\s*>)/i.exec(t);
+    out.push('  '.repeat(Math.max(0, depth - lead)) + t); depth += opens - closes; if (depth < 0) return null; if (rm) { raw = rm[1]; }
+  }
+  return out.join('\n').replace(/\n{3,}/g, '\n\n').trimEnd() + '\n';
+}
+Object.assign(acts, {
+  pgtidy: () => {
+    const k = PG.tab, src = PG[k]; if (!src.trim()) return toast('Nothing to tidy here');
+    const r = k === 'css' ? tidyCss(src) : k === 'js' ? tidyJs(src) : tidyHtml(src);
+    if (r == null) return toast('Could not tidy this safely. Check for a missing bracket.');
+    if (r === src) return toast('Already tidy');
+    histSnap('Before tidy'); PG[k] = r; pgSyncEditors(); pgRun(); colState(); toast('Tidied the ' + k.toUpperCase() + ' code. History has the old version.');
+  }
+});
+
+// ---------- accessibility: give every field a name, bigger touch targets ----------
+function a11yFix() {
+  document.querySelectorAll('input:not([type=hidden]):not([aria-label]),textarea:not([aria-label]),select:not([aria-label])').forEach(e => {
+    if (e.closest('label') || e.title || (e.id && document.querySelector(`label[for="${CSS.escape(e.id)}"]`))) return;
+    const t = e.placeholder || e.name || e.id; if (t) e.setAttribute('aria-label', String(t).replace(/[_-]+/g, ' '));
+  });
+}
+{ let t = null; new MutationObserver(() => { clearTimeout(t); t = setTimeout(a11yFix, 150); }).observe(document.body, { childList: true, subtree: true }); app.setAttribute('tabindex', '-1'); a11yFix(); }
 
 boot();
