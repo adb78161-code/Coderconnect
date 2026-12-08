@@ -1,6 +1,6 @@
 /* CoderConnect service worker: opens the app when offline and makes repeat visits fast.
    It never touches Supabase requests (data, login, storage), so nothing private is cached here. */
-const CACHE = 'cc-shell-2026-12-07.5';
+const CACHE = 'cc-shell-2026-12-08.2';
 const SHELL = ['./', 'index.html', 'app.js', 'config.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {
@@ -8,6 +8,10 @@ self.addEventListener('install', e => {
 });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+});
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(cs => { const c = cs[0]; return c ? c.focus() : self.clients.openWindow(e.notification.data?.url || './'); }));
 });
 self.addEventListener('fetch', e => {
   const req = e.request, url = new URL(req.url);
