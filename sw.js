@@ -1,6 +1,6 @@
 /* CoderConnect service worker: opens the app when offline and makes repeat visits fast.
    It never touches Supabase requests (data, login, storage), so nothing private is cached here. */
-const CACHE = 'cc-shell-2026-12-08.2';
+const CACHE = 'cc-shell-2026-12-08.4';
 const SHELL = ['./', 'index.html', 'app.js', 'config.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {
@@ -19,7 +19,7 @@ self.addEventListener('fetch', e => {
   if (url.pathname.endsWith('/version.json')) return;                       // always ask the network
   if (url.origin === location.origin) {
     // Our own files: network first (so updates arrive), saved copy when offline
-    e.respondWith(fetch(req).then(r => { if (r.ok) { const cp = r.clone(); caches.open(CACHE).then(c => c.put(req, cp)); } return r; })
+    e.respondWith(fetch(req, { cache: 'no-cache' }).catch(() => fetch(req)).then(r => { if (r.ok) { const cp = r.clone(); caches.open(CACHE).then(c => c.put(req, cp)); } return r; })
       .catch(() => caches.match(req).then(r => r || (req.mode === 'navigate' ? caches.match('index.html') : Response.error()))));
   } else if (/cdn\.jsdelivr\.net|fonts\.(googleapis|gstatic)\.com/.test(url.hostname)) {
     // Libraries and fonts: saved copy first, refresh in the background
