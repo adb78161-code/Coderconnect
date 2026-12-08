@@ -84,7 +84,7 @@ async function boot() {
   profile = data;
   if (!profile) return renderSetup();
   $('#nav').classList.remove('d-none'); $('#out').classList.remove('d-none'); document.body.classList.add('authed');
-  subscribeMessages(); startPresence(); notifInit();
+  subscribeMessages(); startPresence(); notifInit(); adminInit();
   location.hash.startsWith('#p=') ? openShared(location.hash.slice(3)) : location.hash.startsWith('#u=') ? go('user', location.hash.slice(3)) : location.hash.startsWith('#f=') ? go('post', location.hash.slice(3)) : location.hash.startsWith('#c=') ? joinFromHash() : go('discover');
 }
 sb.auth.onAuthStateChange((ev) => { if (ev === 'PASSWORD_RECOVERY') { recovering = true; renderNewPass(); } if (ev === 'SIGNED_OUT') { me = null; try { NOTE.chan && sb.removeChannel(NOTE.chan); } catch { } NOTE.chan = null; setBell(0); renderAuth(); } });
@@ -563,6 +563,7 @@ async function pfPage(p, own) {
   app.querySelectorAll('[data-bs-toggle=tooltip]').forEach(el => new bootstrap.Tooltip(el));
   loadPosts(q => q.eq('author', id)).then(h => { const el = $('#pfposts'); if (el) { el.innerHTML = h || '<span class="pf-empty">No posts yet.</span>'; hydrateImgs(); } })
     .catch(() => { const el = $('#pfposts'); if (el) el.innerHTML = '<span class="pf-empty">Posts are not available yet.</span>'; });
+  pfExtras(p, own);
 }
 function vEditProfile() {
   avBlob = avFile = null;
@@ -810,7 +811,7 @@ async function adjustAvatar(file) {
 // =====================================================================
 // Round 4 (part 1): scale fixes, thumbnails, code posts, chat paging, code reviews. Needs round4.sql.
 // =====================================================================
-const APP_VERSION = '2026-12-08.4';
+const APP_VERSION = '2026-12-08.5';
 const PAGE = 15;
 let commTab = 'groups', LP = { n: 0, last: null }, chatMore = false;
 const CODE = {};                       // post id -> { lang, code }, used by Run / Fork / Copy
@@ -954,9 +955,9 @@ function postCard(p, names, liked, saved = new Set()) {
   const n = names[p.author] || {}, mine = p.author === me.id, lk = liked.has(p.id), sv = saved.has(p.id);
   if (p.code) CODE[p.id] = { lang: p.code_lang, code: p.code };
   const lines = p.code ? p.code.split('\n') : [], long = lines.length > 12;
-  return `<div class="fpost" data-post="${p.id}"><div class="d-flex justify-content-between align-items-center mb-2">
-    <div class="d-flex align-items-center gap-2" role="button" data-act="user" data-id="${p.author}">${avatar(n.name, n.avatar_url)}<div><b>${esc(n.name || 'Developer')}</b><div class="small fmut">${n.username ? '@' + esc(n.username) + ' · ' : ''}${ago(p.created_at)}</div></div></div>
-    ${mine ? `<button class="fact" data-act="pdel" data-id="${p.id}" data-path="${esc(p.image_path || '')}">Delete</button>` : `<button class="fact" data-act="preport" data-id="${p.id}">Report</button>`}</div>
+  return `<div class="fpost" data-post="${p.id}"${mine ? ` data-raw="${esc(p.body || '')}"` : ''}><div class="d-flex justify-content-between align-items-center mb-2">
+    <div class="d-flex align-items-center gap-2" role="button" data-act="user" data-id="${p.author}">${avatar(n.name, n.avatar_url)}<div><b>${esc(n.name || 'Developer')}</b><div class="small fmut">${n.username ? '@' + esc(n.username) + ' · ' : ''}${ago(p.created_at)}${p.edited_at ? ' · edited' : ''}${profile && profile.pinned_post === p.id ? ' · 📌 pinned' : ''}</div></div></div>
+    ${mine ? `<span><button class="fact" data-act="pedit" data-id="${p.id}">Edit</button><button class="fact" data-act="ppin" data-id="${p.id}">${profile && profile.pinned_post === p.id ? 'Unpin' : 'Pin'}</button><button class="fact" data-act="pdel" data-id="${p.id}" data-path="${esc(p.image_path || '')}">Delete</button></span>` : `<button class="fact" data-act="preport" data-id="${p.id}">Report</button>`}</div>
     ${p.body ? `<div class="fbody">${rich(p.body)}</div>` : ''}
     ${p.image_path ? `<img class="postimg" loading="lazy" decoding="async" src="${esc(pubUrl(thumbOf(p.image_path)))}" data-full="${esc(p.image_path)}" data-bucket="post-images" alt="Post picture">` : ''}
     ${p.code ? `<div class="codewrap"><div class="codehead"><span>${{ html: 'HTML', css: 'CSS', js: 'JavaScript' }[p.code_lang] || ''}</span><span><button class="fact" data-act="prun" data-id="${p.id}">Run</button><button class="fact" data-act="pfork" data-id="${p.id}">Fork to Playground</button><button class="fact" data-act="pcopy" data-id="${p.id}">Copy</button></span></div><pre class="codeblk${long ? ' clip' : ''}"><code>${hl(p.code, p.code_lang)}</code></pre>${long ? `<button class="fact" data-act="pexpand">Show all ${lines.length} lines</button>` : ''}<div class="runbox" hidden></div></div>` : ''}
@@ -1512,11 +1513,11 @@ function insertSnippet(i) {
 const CMD = { items: [], sel: 0 };
 function cmdList() {
   const play = view === 'play' && PG.s === 'ed', L = [
-    ['Notifications', () => openNotifs()], ['Coding challenges', () => { PG.s = 'learn'; go('play'); }], ['Daily challenge', () => chStart(CH[dailyIdx()].id)], ['Focus timer', () => { toolTab = 'Focus'; PG.s = 'tools'; go('play'); }], ['Cheat sheet (HTML, CSS, JS)', () => { toolTab = 'Cheats'; PG.s = 'tools'; go('play'); }], ['Saved posts', () => { homeTab = 'feed'; feedMode = 'saved'; go('discover'); }], ['Home feed', () => { homeTab = 'feed'; go('discover'); }], ['Write a post', () => { homeTab = 'feed'; go('discover'); setTimeout(() => $('[name=body]')?.focus(), 500); }],
+    ['Notifications', () => openNotifs()], ...(ADMIN ? [['Owner dashboard', () => openAdmin()]] : []), ['Blocked people', () => openBlocked()], ['Coding challenges', () => { PG.s = 'learn'; go('play'); }], ['Daily challenge', () => chStart(CH[dailyIdx()].id)], ['Focus timer', () => { toolTab = 'Focus'; PG.s = 'tools'; go('play'); }], ['Cheat sheet (HTML, CSS, JS)', () => { toolTab = 'Cheats'; PG.s = 'tools'; go('play'); }], ['Saved posts', () => { homeTab = 'feed'; feedMode = 'saved'; go('discover'); }], ['Home feed', () => { homeTab = 'feed'; go('discover'); }], ['Write a post', () => { homeTab = 'feed'; go('discover'); setTimeout(() => $('[name=body]')?.focus(), 500); }],
     ['Find developers', () => { homeTab = 'dev'; go('discover'); }], ['Friends', () => go('friends')], ['Groups', () => { commTab = 'groups'; go('communities'); }], ['Code reviews', () => { commTab = 'reviews'; go('communities'); }],
     ['Playground editor', () => { PG.s = 'ed'; go('play'); }], ['My projects', () => { PG.s = 'mine'; go('play'); }], ['Made in Playground', () => { PG.s = 'gal'; go('play'); }],
     ['Dev tools: JSON, colours, regex, Base64, JWT, gradient', () => { PG.s = 'tools'; go('play'); }], ['My profile', () => go('profile')], ['Edit profile', () => go('edit')],
-    ['Install app', installApp], ['Switch theme (Dark, Light, Neon)', cycleTheme], ['Keyboard shortcuts', showShortcuts], ['Sign out', () => sb.auth.signOut()]];
+    ['Install app', installApp], [document.documentElement.hasAttribute('data-fit') ? 'Screen fit: turn off (page looks too big or small)' : 'Screen fit: fit the page to my phone screen', () => setFit(document.documentElement.hasAttribute('data-fit') ? 'off' : 'force')], ['Switch theme (Dark, Light, Neon)', cycleTheme], ['Keyboard shortcuts', showShortcuts], ['Sign out', () => sb.auth.signOut()]];
   if (play) L.unshift(['Run code', () => pgRun()], ['Save project', () => acts.pgsave()], ['Open coding helper', () => { const p = $('#pghelp'); if (p.hidden) acts.pghelp(); }], ['Check my code', () => { const p = $('#pghelp'); if (p.hidden) acts.pghelp(); acts.helpcheck(); }], ['Start or manage live session', () => { const p = $('#pgcollab'); if (p.hidden) acts.pgcollab(); }]);
   if (play) SNIP.forEach(([n, k], i) => L.push(['Snippet: ' + n + ' (' + k.toUpperCase() + ')', () => insertSnippet(i)]));
   return L;
@@ -1675,7 +1676,7 @@ function streakChip() { const el = $('#streak'); if (!el) return; const s = stre
 
 // ---------- notifications ----------
 const NOTE = { n: 0, chan: null, items: [] };
-const noteText = { like: 'liked your post', comment: 'commented on your post', follow: 'started following you', friend_request: 'sent you a friend request', friend_accept: 'accepted your friend request', review: 'commented on your code review' };
+const noteText = { like: 'liked your post', comment: 'commented on your post', follow: 'started following you', friend_request: 'sent you a friend request', friend_accept: 'accepted your friend request', review: 'commented on your code review', mention: 'mentioned you' };
 function setBell(n) {
   NOTE.n = Math.max(0, n); const b = $('#bellbadge'); if (b) { b.textContent = NOTE.n > 99 ? '99+' : NOTE.n; b.hidden = !NOTE.n; }
   try { NOTE.n ? navigator.setAppBadge?.(NOTE.n) : navigator.clearAppBadge?.(); } catch { }
@@ -1712,7 +1713,7 @@ Object.assign(acts, {
   bell: () => openNotifs(),
   nopen: d => {
     const x = NOTE.items[+d.i]; if (!x) return; bootstrap.Modal.getOrCreateInstance($('#legal')).hide();
-    if ((x.kind === 'like' || x.kind === 'comment') && x.ref) go('post', x.ref); else if (x.kind === 'review' && x.ref) go('review', x.ref);
+    if ((x.kind === 'like' || x.kind === 'comment' || x.kind === 'mention') && x.ref) go('post', x.ref); else if (x.kind === 'review' && x.ref) go('review', x.ref);
     else if (x.kind === 'friend_request') go('friends'); else if (x.actor) go('user', x.actor);
   },
   nclear: async () => { if (!confirm('Clear all notifications?')) return; const { error } = await sb.from('notifications').delete().eq('user_id', me.id); if (error) return fail(error); NOTE.items = []; setBell(0); openNotifs(); },
@@ -1726,11 +1727,14 @@ Object.assign(acts, {
 });
 
 // ---------- screen fit hint: phones showing the desktop version of the page ----------
+function fitMode() { return lsGet('cc_fit', ''); }
+function setFit(m) { lsSet('cc_fit', m); location.reload(); }
 function dskHint() {
   try {
-    if (lsGet('cc_dsk_hint', false)) return;
-    if (matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 700 && innerWidth >= 800) {
-      banner('This looks like the desktop version of the page. For the phone layout, open the browser menu and untick Desktop site.', 'Got it', () => { lsSet('cc_dsk_hint', true); unbanner('dskbanner'); }, 'dskbanner');
+    if (lsGet('cc_dsk_hint', false) || document.documentElement.hasAttribute('data-fit')) return;
+    if (matchMedia('(pointer: coarse)').matches && matchMedia('(hover: none)').matches && innerWidth >= 800 && fitMode() !== 'off') {
+      banner('This phone is showing the desktop version of the page.', 'Fit to screen', () => setFit('force'), 'dskbanner');
+      const el = document.getElementById('dskbanner'); if (el) { const x = document.createElement('button'); x.type = 'button'; x.textContent = 'No thanks'; x.style.background = '#ffffff22'; x.onclick = () => { lsSet('cc_dsk_hint', true); unbanner('dskbanner'); }; el.append(x); }
     }
   } catch { }
 }
@@ -1806,7 +1810,7 @@ Object.assign(acts, {
     const c = CH.find(x => x.id === PG.chal); if (!c) return; const res = $('#chres'); if (res) res.innerHTML = '<span class="text-secondary">Checking…</span>';
     const r = await chRun(c);
     if (r === true) {
-      const m = doneMap(), first = !m[c.id]; m[c.id] = Date.now(); lsSet('cc_done', m); bumpStreak();
+      const m = doneMap(), first = !m[c.id]; m[c.id] = Date.now(); lsSet('cc_done', m); bumpStreak(); sb.from('challenge_solves').insert({ user_id: me.id, challenge_id: c.id }).then(() => { }, () => { });
       const nxt = CH.find(x => !m[x.id]);
       chBar(`<div class="ok">Solved! ${first ? 'First time. ' : ''}${doneCount()} of ${CH.length} done.</div>${nxt ? `<button class="btn btn-sm btn-outline-primary mt-1" data-act="chstart" data-id="${nxt.id}">Next: ${esc(nxt.t)}</button>` : '<div class="small">You solved them all. New badge unlocked.</div>'}`);
     } else if ($('#chres')) $('#chres').innerHTML = `<div class="bad">Not yet: ${esc(r)}</div>`;
@@ -1965,5 +1969,112 @@ function a11yFix() {
   });
 }
 { let t = null; new MutationObserver(() => { clearTimeout(t); t = setTimeout(a11yFix, 150); }).observe(document.body, { childList: true, subtree: true }); app.setAttribute('tabindex', '-1'); a11yFix(); }
+
+// =====================================================================
+// Round 8: owner dashboard, blocking, edit/pin posts, leaderboard (needs round6.sql)
+// =====================================================================
+let ADMIN = false;
+async function adminInit() { try { const { data } = await sb.rpc('is_admin'); ADMIN = data === true; } catch { ADMIN = false; } }
+const dt = t => new Date(t).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+
+async function pfExtras(p, own) {
+  const bar = document.querySelector('.pfbtns'); if (!bar) return;
+  if (own) {
+    bar.insertAdjacentHTML('beforeend', '<button class="pill" data-act="blocked">Blocked people</button>' + (ADMIN ? '<button class="pill pri" data-act="admin">Owner dashboard</button>' : ''));
+  } else {
+    const { data } = await sb.from('blocks').select('blocked').eq('blocked', p.id).maybeSingle();
+    if (!document.querySelector('.pfbtns')) return;
+    bar.insertAdjacentHTML('beforeend', `<button class="pill" data-act="${data ? 'unblock' : 'block'}" data-id="${p.id}">${data ? 'Unblock' : 'Block'}</button>`);
+  }
+  let pin = own ? profile.pinned_post : (await sb.from('profile_pins').select('pinned_post').eq('id', p.id).maybeSingle()).data?.pinned_post;
+  if (!pin) return;
+  const h = await loadPosts(q => q.eq('id', pin)).catch(() => ''); const el = $('#pfposts'); if (!h || !el) return;
+  el.insertAdjacentHTML('afterbegin', '<div class="small fmut mb-1">📌 Pinned post</div>' + h.replace(/data-post="/, 'data-pinned="1" data-post="'));
+  // the same post appears again in the list below: remove the second copy
+  const all = el.querySelectorAll(`[data-post="${pin}"]`); if (all.length > 1) all[all.length - 1].remove();
+  hydrateImgs();
+}
+
+async function openBlocked() {
+  const box = $('#legalB'); $('#legalT').textContent = 'Blocked people'; box.innerHTML = '<div class="sk"></div>';
+  bootstrap.Modal.getOrCreateInstance($('#legal')).show();
+  const { data, error } = await sb.from('blocks').select('blocked,created_at').order('created_at', { ascending: false });
+  if (error) { box.innerHTML = '<div class="empty">Could not load. Run round6.sql first.</div>'; return; }
+  const names = await nameMap((data || []).map(x => x.blocked));
+  box.innerHTML = (data || []).length ? data.map(x => `<div class="nitem"><div><b>${esc(names[x.blocked]?.name || 'Developer')}</b><div class="small fmut">Blocked ${ago(x.created_at)}</div></div><button class="btn btn-sm btn-outline-primary" data-act="unblock" data-id="${x.blocked}" data-reopen="1">Unblock</button></div>`).join('')
+    : '<div class="empty">You have not blocked anyone. Open a profile and tap Block to stop someone seeing your posts or contacting you.</div>';
+}
+
+async function openAdmin() {
+  const box = $('#legalB'); $('#legalT').textContent = 'Owner dashboard'; box.innerHTML = '<div class="sk"></div><div class="sk"></div>';
+  bootstrap.Modal.getOrCreateInstance($('#legal')).show();
+  const [a, r, m] = await Promise.all([sb.rpc('admin_stats'), sb.rpc('admin_reports'), sb.rpc('admin_muted')]);
+  if (a.error) { box.innerHTML = '<div class="empty">Not available. Run round6.sql and add yourself as owner (see the comments in that file).</div>'; return; }
+  const s = a.data, mt = s.maintenance || {}, tile = (n, l) => `<div class="cardx text-center m-0 p-2"><div class="h5 m-0">${kfmt(n)}</div><div class="small fmut">${l}</div></div>`;
+  box.innerHTML = `<div class="d-grid gap-2 mb-3" style="grid-template-columns:repeat(auto-fit,minmax(110px,1fr))">${tile(s.users, 'People')}${tile(s.new_users_7d, 'New this week')}${tile(s.posts_24h, 'Posts today')}${tile(s.comments_24h, 'Comments today')}${tile(s.messages_24h, 'Messages today')}${tile(s.open_reports, 'Open reports')}${tile(s.hidden_posts, 'Hidden posts')}${tile(s.muted_now, 'Muted now')}</div>
+  <h3 class="h6">Reports</h3>${(r.data || []).length ? r.data.map(x => `<div class="cardx"><div class="small fmut">${esc(x.kind)} reported by ${esc(x.reporter_name || 'someone')} · ${dt(x.created_at)}</div><div><b>${esc(x.target_name || 'Unknown')}</b>${x.hidden ? ' <span class="chip">hidden</span>' : ''}</div>${x.preview ? `<div class="small mb-1">${esc(x.preview)}</div>` : ''}<div class="d-flex flex-wrap gap-1">
+    ${x.kind === 'post' && !x.hidden ? `<button class="btn btn-sm btn-outline-danger" data-act="adm" data-id="${x.id}" data-a="hide">Hide post</button>` : ''}<button class="btn btn-sm btn-outline-warning" data-act="adm" data-id="${x.id}" data-a="mute1d">Mute 1 day</button><button class="btn btn-sm btn-outline-warning" data-act="adm" data-id="${x.id}" data-a="mute7d">Mute 7 days</button><button class="btn btn-sm btn-outline-secondary" data-act="adm" data-id="${x.id}" data-a="dismiss">Dismiss</button>${x.target ? `<button class="btn btn-sm btn-outline-primary" data-act="user" data-id="${x.target}" data-close="1">Profile</button>` : ''}</div></div>`).join('') : '<div class="empty">No open reports.</div>'}
+  <h3 class="h6 mt-3">Muted people</h3>${(m.data || []).length ? m.data.map(x => `<div class="nitem"><div><b>${esc(x.name || 'Developer')}</b><div class="small fmut">until ${dt(x.muted_until)}</div></div><button class="btn btn-sm btn-outline-primary" data-act="admunmute" data-id="${x.user_id}">Unmute</button></div>`).join('') : '<div class="small fmut">Nobody is muted.</div>'}
+  <h3 class="h6 mt-3">Maintenance mode</h3><div class="small fmut mb-1">Right now: ${mt.on ? 'ON' : 'off'}. When on, everyone sees your message instead of the app.</div>
+  <input id="mtmsg" class="form-control mb-2" maxlength="200" placeholder="Message, e.g. Back at 6 PM" value="${esc(mt.msg || '')}"><button class="btn btn-sm ${mt.on ? 'btn-success' : 'btn-outline-danger'}" data-act="admmaint" data-on="${mt.on ? 0 : 1}">${mt.on ? 'Turn maintenance off' : 'Turn maintenance on'}</button>
+  <div class="small text-secondary mt-3">Reports include the reported text, so only you can see them. Muting stops a person posting, commenting and messaging until the time ends.</div>`;
+}
+
+Object.assign(acts, {
+  admin: () => openAdmin(), blocked: () => openBlocked(),
+  adm: async d => { const { error } = await sb.rpc('admin_act', { _report: +d.id, _action: d.a }); error ? fail(error, 'Could not do that') : (toast('Done'), openAdmin()); },
+  admunmute: async d => { const { error } = await sb.rpc('admin_unmute', { _user: d.id }); error ? fail(error) : openAdmin(); },
+  admmaint: async d => { const { error } = await sb.rpc('admin_maintenance', { _on: d.on === '1', _msg: $('#mtmsg')?.value || '' }); error ? fail(error) : (toast(d.on === '1' ? 'Maintenance is ON' : 'Maintenance is off'), openAdmin()); },
+  block: async d => { if (!confirm('Block this person? You will no longer see each other\'s posts, and they cannot message you. Any friendship or follow between you ends.')) return; const { error } = await sb.rpc('block_user', { _who: d.id }); error ? fail(error, 'Could not block') : (toast('Blocked'), go('user', d.id)); },
+  unblock: async d => { const { error } = await sb.rpc('unblock_user', { _who: d.id }); if (error) return fail(error); toast('Unblocked'); d.reopen ? openBlocked() : go('user', d.id); },
+  ppin: async d => {
+    const un = profile.pinned_post === d.id, { error } = await sb.from('profiles').update({ pinned_post: un ? null : d.id }).eq('id', me.id);
+    if (error) return fail(error, 'Could not pin'); profile.pinned_post = un ? null : d.id; toast(un ? 'Unpinned' : 'Pinned to your profile'); go(view, view === 'post' ? d.id : undefined);
+  },
+  pedit: d => {
+    const card = document.querySelector(`[data-post="${d.id}"]`), body = card?.querySelector('.fbody'); if (!card) return;
+    const txt = card.dataset.raw ?? '';
+    const box = document.createElement('div'); box.className = 'pedit mb-2';
+    box.innerHTML = `<textarea class="form-control mb-1" rows="3" maxlength="2000">${esc(txt)}</textarea><div class="d-flex gap-1"><button class="btn btn-sm btn-primary" data-act="peditsave" data-id="${d.id}">Save</button><button class="btn btn-sm btn-outline-secondary" data-act="peditcancel" data-id="${d.id}">Cancel</button></div>`;
+    body ? (body.hidden = true, body.after(box)) : card.querySelector('.d-flex.justify-content-between').after(box); box.querySelector('textarea').focus();
+  },
+  peditcancel: d => { const card = document.querySelector(`[data-post="${d.id}"]`); card?.querySelector('.pedit')?.remove(); const b = card?.querySelector('.fbody'); if (b) b.hidden = false; },
+  peditsave: async d => {
+    const card = document.querySelector(`[data-post="${d.id}"]`), v = card?.querySelector('.pedit textarea')?.value.trim() ?? '';
+    if (!v && !CODE[d.id] && !card.querySelector('.postimg')) return toast('A post cannot be empty');
+    const { data, error } = await sb.from('feed_posts').update({ body: v }).eq('id', d.id).select('body');
+    if (error || !data?.length) return fail(error, 'Could not save the edit');
+    card.dataset.raw = v; card.querySelector('.pedit')?.remove(); let b = card.querySelector('.fbody');
+    if (!b) { b = document.createElement('div'); b.className = 'fbody'; card.querySelector('.d-flex.justify-content-between').after(b); }
+    b.innerHTML = rich(v); b.hidden = false; const m = card.querySelector('.fmut'); if (m && !/edited/.test(m.textContent)) m.textContent += ' · edited'; toast('Post updated');
+  }
+});
+
+// ---------- challenge leaderboard ----------
+let LBD = { mode: 'all', who: 'all' };
+async function syncSolves() {
+  if (lsGet('cc_lb_synced_' + me.id, false)) return;
+  const ids = Object.keys(doneMap()); if (!ids.length) return;
+  const { error } = await sb.from('challenge_solves').upsert(ids.map(id => ({ user_id: me.id, challenge_id: id })), { onConflict: 'user_id,challenge_id', ignoreDuplicates: true });
+  if (!error) lsSet('cc_lb_synced_' + me.id, true);
+}
+async function lbHtml() {
+  let q = sb.from(LBD.mode === 'week' ? 'challenge_board_week' : 'challenge_board').select('id,name,avatar_url,solves').order('solves', { ascending: false }).limit(20);
+  if (LBD.who === 'friends') {
+    const { data: f } = await sb.from('friendships').select('requester,addressee').eq('status', 'accepted').or(`requester.eq.${me.id},addressee.eq.${me.id}`);
+    q = q.in('id', [me.id, ...(f || []).map(x => x.requester === me.id ? x.addressee : x.requester)]);
+  }
+  const { data, error } = await q; if (error) return '<div class="small fmut">The leaderboard needs round6.sql.</div>';
+  return (data || []).length ? data.map((x, i) => `<div class="nitem" role="button" data-act="user" data-id="${x.id}" data-close="1"><div><b>${i + 1}.</b> ${esc(x.name || 'Developer')}${x.id === me.id ? ' (you)' : ''}</div><b>${x.solves}</b></div>`).join('') : '<div class="small fmut">Nobody here yet. Solve a challenge to get on the board.</div>';
+}
+async function lbRender() {
+  const el = $('#lbbox'); if (!el) return;
+  el.innerHTML = `<div class="seg mb-2"><button data-act="lbset" data-k="who" data-v="all" class="${LBD.who === 'all' ? 'on' : ''}">Everyone</button><button data-act="lbset" data-k="who" data-v="friends" class="${LBD.who === 'friends' ? 'on' : ''}">Friends</button><button data-act="lbset" data-k="mode" data-v="week" class="${LBD.mode === 'week' ? 'on' : ''}">This week</button><button data-act="lbset" data-k="mode" data-v="all" class="${LBD.mode === 'all' ? 'on' : ''}">All time</button></div><div id="lbrows"><div class="sk"></div></div><div class="small text-secondary mt-1">Challenges are checked on your own device, so this board runs on trust.</div>`;
+  const h = await lbHtml(); const r = $('#lbrows'); if (r) r.innerHTML = h;
+}
+const _user = acts.user; acts.user = d => { try { bootstrap.Modal.getInstance($('#legal'))?.hide(); } catch { } _user(d); };
+Object.assign(acts, { lbset: d => { LBD[d.k] = d.v; lbRender(); } });
+const _pgLearn = pgLearn;
+pgLearn = function () { _pgLearn(); $('#pgbody')?.insertAdjacentHTML('beforeend', '<h3 class="h6 mt-3">Leaderboard</h3><div id="lbbox"></div>'); syncSolves().finally(lbRender); };
 
 boot();
