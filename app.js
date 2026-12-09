@@ -811,7 +811,7 @@ async function adjustAvatar(file) {
 // =====================================================================
 // Round 4 (part 1): scale fixes, thumbnails, code posts, chat paging, code reviews. Needs round4.sql.
 // =====================================================================
-const APP_VERSION = '2026-12-09.1';
+const APP_VERSION = '2026-12-09.3';
 const PAGE = 15;
 let commTab = 'groups', LP = { n: 0, last: null }, chatMore = false;
 const CODE = {};                       // post id -> { lang, code }, used by Run / Fork / Copy
@@ -1517,7 +1517,7 @@ function cmdList() {
     ['Find developers', () => { homeTab = 'dev'; go('discover'); }], ['Friends', () => go('friends')], ['Groups', () => { commTab = 'groups'; go('communities'); }], ['Code reviews', () => { commTab = 'reviews'; go('communities'); }],
     ['Playground editor', () => { PG.s = 'ed'; go('play'); }], ['My projects', () => { PG.s = 'mine'; go('play'); }], ['Made in Playground', () => { PG.s = 'gal'; go('play'); }],
     ['Dev tools: JSON, colours, regex, Base64, JWT, gradient', () => { PG.s = 'tools'; go('play'); }], ['My profile', () => go('profile')], ['Edit profile', () => go('edit')],
-    ['Install app', installApp], [document.documentElement.hasAttribute('data-fit') ? 'Screen fit: turn off (page looks too big or small)' : 'Screen fit: fit the page to my phone screen', () => setFit(document.documentElement.hasAttribute('data-fit') ? 'off' : 'force')], ['Switch theme (Dark, Light, Neon)', cycleTheme], ['Keyboard shortcuts', showShortcuts], ['Sign out', () => sb.auth.signOut()]];
+    ['Install app', installApp], ['Check for updates', () => checkVersion(true)], [document.documentElement.hasAttribute('data-fit') ? 'Screen fit: turn off (page looks too big or small)' : 'Screen fit: fit the page to my phone screen', () => setFit(document.documentElement.hasAttribute('data-fit') ? 'off' : 'force')], ['Switch theme (Dark, Light, Neon)', cycleTheme], ['Keyboard shortcuts', showShortcuts], ['Sign out', () => sb.auth.signOut()]];
   if (play) L.unshift(['Run code', () => pgRun()], ['Save project', () => acts.pgsave()], ['Open coding helper', () => { const p = $('#pghelp'); if (p.hidden) acts.pghelp(); }], ['Check my code', () => { const p = $('#pghelp'); if (p.hidden) acts.pghelp(); acts.helpcheck(); }], ['Start or manage live session', () => { const p = $('#pgcollab'); if (p.hidden) acts.pgcollab(); }]);
   if (play) SNIP.forEach(([n, k], i) => L.push(['Snippet: ' + n + ' (' + k.toUpperCase() + ')', () => insertSnippet(i)]));
   return L;
@@ -1603,17 +1603,42 @@ async function freshStart(v) {
   try { const ks = await caches.keys(); await Promise.all(ks.map(k => caches.delete(k))); } catch { }
   location.reload();
 }
-async function checkVersion() {
+// Updates: a fingerprint of index.html + app.js on the server is compared with the one saved on this device.
+// Upload new files to GitHub and every device updates itself; nothing has to be edited by hand.
+const sigGet = () => { try { return localStorage.getItem('cc_sig') || ''; } catch { return ''; } };
+const sigSet = v => { try { localStorage.setItem('cc_sig', v); } catch { } };
+async function serverSig() {
   try {
-    const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }); if (!r.ok) return; const j = await r.json();
-    if (!j.v || j.v === APP_VERSION || verNag === j.v) return;
-    let tried = null; try { tried = sessionStorage.getItem('cc_vtry'); } catch { }
-    if (tried === j.v) { verNag = j.v; return; }                 // already refreshed once for this version: do not nag again
-    banner('A new version of CoderConnect is ready.', 'Refresh', () => freshStart(j.v), 'banner');
-    const el = document.getElementById('banner'); if (el) { const x = document.createElement('button'); x.type = 'button'; x.textContent = 'Later'; x.style.background = '#ffffff22'; x.onclick = () => { verNag = j.v; unbanner('banner'); }; el.append(x); }
+    const parts = await Promise.all(['app.js', 'index.html'].map(async f => {
+      const r = await fetch(f + '?s=' + Date.now(), { method: 'HEAD', cache: 'no-store' }); if (!r.ok) return '';
+      return r.headers.get('etag') || ((r.headers.get('last-modified') || '') + '|' + (r.headers.get('content-length') || ''));
+    }));
+    return parts.every(Boolean) ? parts.join('~') : '';
+  } catch { return ''; }
+}
+const editing = () => { const a = document.activeElement; return !!a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && (a.value || '').length > 0; };
+async function checkVersion(manual) {
+  try {
+    const sig = await serverSig(); let newer = false, tag = null;
+    if (sig) {
+      const mine = sigGet();
+      if (!mine) { sigSet(sig); }                       // first run on this device: what is loaded now is current
+      else if (mine !== sig) { newer = true; tag = sig; }
+    } else {                                            // server does not give fingerprints: fall back to version.json
+      const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }); if (r.ok) { const j = await r.json(); if (j.v && j.v !== APP_VERSION) { newer = true; tag = j.v; } }
+    }
+    if (!newer) { if (manual) toast('You have the latest version (' + APP_VERSION + ')'); return; }
+    let last = 0; try { last = +localStorage.getItem('cc_autoup') || 0; } catch { }
+    const recent = Date.now() - last < 60e3;            // never reload more than once a minute
+    const apply = () => { if (sig) sigSet(sig); try { localStorage.setItem('cc_autoup', String(Date.now())); } catch { } freshStart(tag); };
+    if (manual || (!editing() && !recent && view !== 'play')) return apply();   // idle: update quietly
+    if (verNag === tag) return;
+    banner('An update is ready.', 'Update now', apply, 'banner');
+    const el = document.getElementById('banner'); if (el) { const x = document.createElement('button'); x.type = 'button'; x.textContent = 'Later'; x.style.background = '#ffffff22'; x.onclick = () => { verNag = tag; unbanner('banner'); }; el.append(x); }
   } catch { }
 }
-setInterval(checkVersion, 10 * 60e3); setTimeout(checkVersion, 15e3);
+setInterval(checkVersion, 10 * 60e3); setTimeout(checkVersion, 4e3);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') setTimeout(checkVersion, 600); });
 addEventListener('offline', () => banner('You are offline. Saved pages still open; posting and chat wait for the connection.', null, null, 'offbanner'));
 addEventListener('online', () => unbanner('offbanner'));
 if (!navigator.onLine) addEventListener('load', () => banner('You are offline. Saved pages still open; posting and chat wait for the connection.', null, null, 'offbanner'));
@@ -2092,30 +2117,42 @@ if (window.visualViewport) visualViewport.addEventListener('resize', () => setTi
 document.addEventListener('input', e => { if (e.target.matches?.('[data-pgcode]')) fitEditor(); });
 new MutationObserver(() => { if (view === 'play') requestAnimationFrame(fitEditor); }).observe(document.getElementById('app'), { childList: true, subtree: false });
 
-// Back button: each page you open is a step, so Back goes to the last page instead of leaving the app
-const _go = go; let navBack = false, navDepth = 0;
+// Back button: every page you open is one step; Back at Home asks you to press again before leaving the app
+const _go = go; let navBack = false, navDepth = 0, exitArmed = 0, histReady = false;
 go = function (v, arg) {
-  if (!navBack && me) { try { history.pushState({ v, arg, d: ++navDepth }, ''); } catch { } }
+  if (!navBack && me && histReady) { try { history.pushState({ v, arg, d: ++navDepth }, ''); } catch { } }
   navBack = false; _go(v, arg);
 };
+function histInit() {   // needs a tap first: phones ignore history entries added without one
+  if (histReady) return; histReady = true;
+  try { history.replaceState({ root: 1 }, ''); history.pushState({ v: view || 'discover', d: ++navDepth }, ''); } catch { }
+}
+addEventListener('pointerdown', histInit, { once: true, capture: true });
+addEventListener('keydown', histInit, { once: true, capture: true });
 addEventListener('popstate', e => {
-  const m = document.getElementById('legal');
-  if (m?.classList.contains('show')) { try { bootstrap.Modal.getOrCreateInstance(m).hide(); } catch { } try { history.pushState({ keep: 1 }, ''); } catch { } return; }
-  const st = e.state; if (!me) return;
-  if (st && st.v) { navBack = true; go(st.v, st.arg); } else if (view !== 'discover') { navBack = true; go('discover'); } else { try { history.pushState({ v: 'discover', d: ++navDepth }, ''); } catch { } }
+  if (!me) return; histInit();
+  const m = document.getElementById('legal'), cm = document.getElementById('cmdk');
+  const reArm = () => { try { history.pushState({ v: view, d: ++navDepth }, ''); } catch { } };
+  if (m?.classList.contains('show')) { try { bootstrap.Modal.getOrCreateInstance(m).hide(); } catch { } return reArm(); }
+  if (cm && !cm.hidden && cm.isConnected) { try { closeCmd(); } catch { } return reArm(); }
+  const st = e.state;
+  if (st && st.v) { navBack = true; return _go(st.v, st.arg); }
+  // reached the bottom of the stack (Home): ask before leaving
+  if (Date.now() - exitArmed < 2500) { exitArmed = 0; try { history.back(); } catch { } return; }
+  if (view !== 'discover') { navBack = true; _go('discover'); reArm(); return; }
+  exitArmed = Date.now(); toast('Press Back again to leave the app'); reArm();
 });
-try { history.replaceState({ v: 'discover', d: 0 }, ''); } catch { }
 
 // Menu sheet (phones show one ⋯ button instead of three text buttons)
 function openMenu() {
   const items = [['Notifications', () => openNotifs()], ['Commands and search', () => openCmd()], ['Switch theme', () => acts.theme?.({})], ['Install app', () => installApp()],
-    ...(ADMIN ? [['Owner dashboard', () => openAdmin()]] : []), ['Blocked people', () => openBlocked()], ['Keyboard shortcuts', () => showShortcuts()], ['Sign out', () => acts.logout?.({})]];
+    ...(ADMIN ? [['Owner dashboard', () => openAdmin()]] : []), ['Blocked people', () => openBlocked()], ['Check for updates (v' + APP_VERSION + ')', () => checkVersion(true)], ['Keyboard shortcuts', () => showShortcuts()], ['Sign out', () => acts.logout?.({})]];
   $('#legalT').textContent = 'Menu';
   const box = $('#legalB'); box.innerHTML = items.map(([n], i) => `<button type="button" class="menuitem" data-mi="${i}">${esc(n)}</button>`).join('');
   box.onclick = e => { const b = e.target.closest('[data-mi]'); if (!b) return; box.onclick = null; try { bootstrap.Modal.getOrCreateInstance($('#legal')).hide(); } catch { } setTimeout(items[+b.dataset.mi][1], 250); };
   bootstrap.Modal.getOrCreateInstance($('#legal')).show();
 }
-acts.menu = openMenu;
+acts.menu = openMenu; acts.update = () => checkVersion(true);
 
 // Offline bar
 (function () {
