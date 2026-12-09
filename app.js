@@ -379,14 +379,14 @@ PG.auto = lsGet('cc_pg_auto', true) !== false;
 function pgEditor() {
   const b = PG.b, rng = (k, l, mn, mx) => `<label class="small">${l}<input type="range" class="form-range" data-b="${k}" min="${mn}" max="${mx}" value="${b[k]}"></label>`, col = (k, l) => `<label class="small d-block">${l}<input type="color" class="form-control form-control-color w-100" data-b="${k}" value="${b[k]}"></label>`, chk = (k, l) => `<label class="small me-3"><input type="checkbox" class="form-check-input" data-b="${k}" ${b[k] ? 'checked' : ''}> ${l}</label>`;
   $('#pgbody').innerHTML = `<div class="d-flex gap-2 mb-2"><input class="form-control" data-pgtitle value="${esc(PG.title)}" maxlength="60" aria-label="Project name"><select class="form-select w-auto" data-pgtpl aria-label="Template">${[['Tiny starters', Object.keys(TINY)], ['Bigger builds', Object.keys(TPL).filter(k => !(k in TINY))]].map(([g, a]) => `<optgroup label="${g}">${a.map(k => `<option ${k === PG.tpl ? 'selected' : ''}>${k}</option>`).join('')}</optgroup>`).join('')}</select></div>
-  <div class="d-flex gap-1 flex-wrap mb-2"><button class="btn btn-sm btn-primary" data-act="pgrun">Run</button><button class="btn btn-sm btn-primary" data-act="pgsave">Save</button><button class="btn btn-sm btn-outline-primary" data-act="pgpublish">Publish</button><button class="btn btn-sm btn-outline-secondary" data-act="pgreset">Reset</button><button class="btn btn-sm btn-outline-secondary" data-act="pgclear">Clear</button><button class="btn btn-sm btn-outline-secondary" data-act="pgfs">Fullscreen</button>
+  <div class="pgprim"><button class="btn btn-primary" data-act="pgrun">▶ Run</button><button class="btn btn-primary" data-act="pgsave">Save</button><button class="btn btn-outline-primary" data-act="pgpublish">Publish</button></div><div class="d-flex gap-1 flex-wrap mb-2 tbar"><button class="btn btn-sm btn-outline-secondary" data-act="pgreset">Reset</button><button class="btn btn-sm btn-outline-secondary" data-act="pgclear">Clear</button><button class="btn btn-sm btn-outline-secondary" data-act="pgfs">Fullscreen</button>
   <select class="form-select form-select-sm w-auto" data-pgexp aria-label="Export"><option value="">Download…</option><option value="html">HTML file</option><option value="css">CSS file</option><option value="js">JS file</option><option value="zip">ZIP (all 3)</option></select><button class="btn btn-sm btn-outline-secondary" data-act="pgbuild">Visual builder</button><button class="btn btn-sm btn-outline-secondary" data-act="pghelp">Helper</button><button class="btn btn-sm btn-outline-secondary" data-act="pgcollab">Collaborate</button><button class="btn btn-sm btn-outline-secondary" data-act="pghist">History</button><button class="btn btn-sm btn-outline-secondary" data-act="pgtidy">Tidy</button><span class="chip align-self-center" id="streak"></span></div>
   <div id="chbar"></div><div id="pghist" class="cardx mb-2" hidden></div><div id="pghelp" class="cardx" hidden></div><div id="pgcollab" class="cardx" hidden></div>
   <div id="pgbuilder" class="cardx" hidden><div class="small text-secondary mb-2">Moving a control rewrites the HTML and CSS below. Your edits in the code editor are kept until you move a control again.</div><div class="row g-2"><div class="col-6 col-md-3">${col('wall', 'Walls')}</div><div class="col-6 col-md-3">${col('rc', 'Roof')}</div><div class="col-6 col-md-3">${col('bg', 'Background')}</div>
   <div class="col-6 col-md-3"><label class="small">Roof<select class="form-select form-select-sm" data-b="roof">${['gable', 'hip', 'flat', 'none'].map(r => `<option ${b.roof === r ? 'selected' : ''}>${r}</option>`).join('')}</select></label></div>
   <div class="col-6 col-md-3">${rng('w', 'Width', 100, 380)}</div><div class="col-6 col-md-3">${rng('h', 'Floor height', 60, 150)}</div><div class="col-6 col-md-3">${rng('floors', 'Floors', 1, 12)}</div><div class="col-6 col-md-3">${rng('win', 'Windows per floor', 0, 4)}</div><div class="col-6 col-md-3">${rng('sh', 'Shadow', 0, 60)}</div>
   <div class="col-12 col-md-9 pt-3">${chk('door', 'Door')}${chk('balc', 'Balconies')}${chk('light', 'Lights on')}</div></div></div>
-  <div class="pgwrap" id="pgwrap"><div class="pgprev" id="pgprev"><div class="d-flex gap-1 mb-2 flex-wrap">${['mobile', 'tablet', 'desktop'].map(d => `<button class="btn btn-sm btn-outline-secondary" data-act="pgdev" data-d="${d}">${d[0].toUpperCase() + d.slice(1)}</button>`).join('')}<button class="btn btn-sm btn-outline-secondary" data-act="pgrun">Refresh</button><button class="btn btn-sm btn-outline-secondary" data-act="pgauto" id="pgautob"></button></div>
+  <div class="pgwrap" id="pgwrap"><div class="pgprev" id="pgprev"><div class="d-flex gap-1 mb-2 flex-wrap tbar">${['mobile', 'tablet', 'desktop'].map(d => `<button class="btn btn-sm btn-outline-secondary" data-act="pgdev" data-d="${d}">${d[0].toUpperCase() + d.slice(1)}</button>`).join('')}<button class="btn btn-sm btn-outline-secondary" data-act="pgrun">Refresh</button><button class="btn btn-sm btn-outline-secondary" data-act="pgauto" id="pgautob"></button></div>
   <div class="pgbox" id="pgbox"><iframe id="pgf" sandbox="allow-scripts" title="Live preview"></iframe></div><div id="pgerr"></div><div id="pgconw" class="pgconw" hidden><div class="d-flex justify-content-between align-items-center"><b class="small">Console</b><button type="button" class="btn btn-sm btn-link p-0" data-act="concl">Clear</button></div><div id="pgcon" class="pgcon" aria-live="polite"></div></div></div>
   <div class="seg" id="pgtabs">${[['html', 'HTML'], ['css', 'CSS'], ['js', 'JavaScript']].map(([k, l]) => `<button data-act="pgtab" data-t="${k}">${l}</button>`).join('')}</div>
   <div id="pged">${['html', 'css', 'js'].map(k => `<textarea class="code" data-pgcode="${k}" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="${k} code">${esc(PG[k])}</textarea>`).join('')}<div class="symbar" id="pgsym"></div></div></div>`;
@@ -397,7 +397,7 @@ function pgTab(t) {
   if (!['html', 'css', 'js'].includes(t)) t = 'html'; PG.tab = t;
   document.querySelectorAll('[data-pgcode]').forEach(x => x.hidden = x.dataset.pgcode !== t);
   document.querySelectorAll('#pgtabs button').forEach(x => x.classList.toggle('on', x.dataset.t === t));
-  const w = $('#pgwrap'); if (w) w.dataset.t = t; pgSyms();
+  const w = $('#pgwrap'); if (w) w.dataset.t = t; pgSyms(); fitEditor();
 }
 function pgDev(d) { PG.dev = d; const f = $('#pgf'); if (f) f.style.width = { mobile: '375px', tablet: '768px', desktop: '100%' }[d]; document.querySelectorAll('[data-act=pgdev]').forEach(x => x.classList.toggle('active', x.dataset.d === d)); }
 function pgRun() { const f = $('#pgf'); if (!f) return; $('#pgerr').innerHTML = ''; conClear(); f.srcdoc = pgDoc(PG.html, PG.css, PG.js); saveDraft(); }
@@ -811,7 +811,7 @@ async function adjustAvatar(file) {
 // =====================================================================
 // Round 4 (part 1): scale fixes, thumbnails, code posts, chat paging, code reviews. Needs round4.sql.
 // =====================================================================
-const APP_VERSION = '2026-12-08.5';
+const APP_VERSION = '2026-12-09.1';
 const PAGE = 15;
 let commTab = 'groups', LP = { n: 0, last: null }, chatMore = false;
 const CODE = {};                       // post id -> { lang, code }, used by Run / Fork / Copy
@@ -1973,7 +1973,7 @@ function a11yFix() {
 // =====================================================================
 // Round 8: owner dashboard, blocking, edit/pin posts, leaderboard (needs round6.sql)
 // =====================================================================
-let ADMIN = false;
+var ADMIN = false;
 async function adminInit() { try { const { data } = await sb.rpc('is_admin'); ADMIN = data === true; } catch { ADMIN = false; } }
 const dt = t => new Date(t).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 
@@ -2076,5 +2076,51 @@ const _user = acts.user; acts.user = d => { try { bootstrap.Modal.getInstance($(
 Object.assign(acts, { lbset: d => { LBD[d.k] = d.v; lbRender(); } });
 const _pgLearn = pgLearn;
 pgLearn = function () { _pgLearn(); $('#pgbody')?.insertAdjacentHTML('beforeend', '<h3 class="h6 mt-3">Leaderboard</h3><div id="lbbox"></div>'); syncSolves().finally(lbRender); };
+
+// =====================================================================
+// Round 9: app-style shell (menu sheet, Back button, editor that fills the screen, offline bar)
+// =====================================================================
+const zf = () => parseFloat(document.documentElement.style.zoom) || 1;
+function fitEditor() {
+  const ed = document.querySelector('[data-pgcode]:not([hidden])'); if (!ed || view !== 'play') return;
+  const z = zf(), small = innerWidth / z <= 700; if (!small) { ed.style.height = ''; return; }
+  const hd = document.querySelector('header')?.offsetHeight || 60, nav = document.getElementById('nav')?.offsetHeight || 60, tabs = (document.getElementById('pgtabs')?.offsetHeight || 50) + 12;
+  const h = Math.max(220, Math.floor(innerHeight / z - hd - nav - tabs - 58 - 10)); ed.style.height = h + 'px'; ed.style.minHeight = '0';
+}
+['resize', 'orientationchange'].forEach(e => addEventListener(e, () => setTimeout(fitEditor, 120)));
+if (window.visualViewport) visualViewport.addEventListener('resize', () => setTimeout(fitEditor, 60));
+document.addEventListener('input', e => { if (e.target.matches?.('[data-pgcode]')) fitEditor(); });
+new MutationObserver(() => { if (view === 'play') requestAnimationFrame(fitEditor); }).observe(document.getElementById('app'), { childList: true, subtree: false });
+
+// Back button: each page you open is a step, so Back goes to the last page instead of leaving the app
+const _go = go; let navBack = false, navDepth = 0;
+go = function (v, arg) {
+  if (!navBack && me) { try { history.pushState({ v, arg, d: ++navDepth }, ''); } catch { } }
+  navBack = false; _go(v, arg);
+};
+addEventListener('popstate', e => {
+  const m = document.getElementById('legal');
+  if (m?.classList.contains('show')) { try { bootstrap.Modal.getOrCreateInstance(m).hide(); } catch { } try { history.pushState({ keep: 1 }, ''); } catch { } return; }
+  const st = e.state; if (!me) return;
+  if (st && st.v) { navBack = true; go(st.v, st.arg); } else if (view !== 'discover') { navBack = true; go('discover'); } else { try { history.pushState({ v: 'discover', d: ++navDepth }, ''); } catch { } }
+});
+try { history.replaceState({ v: 'discover', d: 0 }, ''); } catch { }
+
+// Menu sheet (phones show one ⋯ button instead of three text buttons)
+function openMenu() {
+  const items = [['Notifications', () => openNotifs()], ['Commands and search', () => openCmd()], ['Switch theme', () => acts.theme?.({})], ['Install app', () => installApp()],
+    ...(ADMIN ? [['Owner dashboard', () => openAdmin()]] : []), ['Blocked people', () => openBlocked()], ['Keyboard shortcuts', () => showShortcuts()], ['Sign out', () => acts.logout?.({})]];
+  $('#legalT').textContent = 'Menu';
+  const box = $('#legalB'); box.innerHTML = items.map(([n], i) => `<button type="button" class="menuitem" data-mi="${i}">${esc(n)}</button>`).join('');
+  box.onclick = e => { const b = e.target.closest('[data-mi]'); if (!b) return; box.onclick = null; try { bootstrap.Modal.getOrCreateInstance($('#legal')).hide(); } catch { } setTimeout(items[+b.dataset.mi][1], 250); };
+  bootstrap.Modal.getOrCreateInstance($('#legal')).show();
+}
+acts.menu = openMenu;
+
+// Offline bar
+(function () {
+  const bar = document.createElement('div'); bar.id = 'offbar'; bar.setAttribute('role', 'status'); bar.hidden = true; bar.textContent = 'You are offline. Changes will not save until you reconnect.'; document.body.append(bar);
+  const up = () => { bar.hidden = navigator.onLine; }; addEventListener('online', up); addEventListener('offline', up); up();
+})();
 
 boot();
