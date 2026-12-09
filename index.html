@@ -14,9 +14,9 @@
 (function(){var R=document.documentElement;function fit(){try{R.style.zoom='';R.style.setProperty('--dvh','1dvh');R.style.setProperty('--vh','1vh');R.style.setProperty('--vw','1vw');R.removeAttribute('data-fit');
 var mode='';try{mode=JSON.parse(localStorage.getItem('cc_fit')||'""')}catch(e){}
 var iw=innerWidth,ih=innerHeight,sw=screen.width,st=matchMedia('(display-mode: standalone)').matches,touch=matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>0,z=0;
-if(mode==='off'||st)return;
+if(mode==='off')return;
 if(mode==='force'&&iw>520)z=iw/400;else if(touch&&sw>0&&sw<700&&iw>sw*1.25)z=iw/sw;
-if(z>1.05){R.style.zoom=z;R.style.setProperty('--dvh',(ih/z/100)+'px');R.style.setProperty('--vh',(ih/z/100)+'px');R.style.setProperty('--vw',(iw/z/100)+'px');R.setAttribute('data-fit','zoom')}}catch(e){}}
+if(z>1.05){R.style.zoom=z;R.style.setProperty('--dvh',(ih/z/100)+'px');R.style.setProperty('--vh',(ih/z/100)+'px');R.style.setProperty('--vw',(iw/z/100)+'px');R.setAttribute('data-fit','zoom')}R.classList.toggle('sm',(iw/(z>1.05?z:1))<=700)}catch(e){}}
 fit();addEventListener('resize',fit);addEventListener('orientationchange',function(){setTimeout(fit,250)})})();</script>
 <script>try{var u=JSON.parse(localStorage.getItem('cc_ui')||'"dark"');document.documentElement.setAttribute('data-ui',u);document.documentElement.setAttribute('data-bs-theme',u==='light'?'light':'dark')}catch(e){}</script>
 <title>CoderConnect</title>
@@ -292,6 +292,22 @@ header{flex-wrap:wrap;row-gap:6px}header>div:last-child{margin-left:auto;flex-wr
   .symbar button{min-height:44px;min-width:46px}
   .fpost .fact{padding-left:14px;padding-right:14px}
 }
+
+/* same rules for the scaled (desktop-site) mode, where media queries still see the wide screen */
+:root.sm header #cmdbtn, :root.sm header [data-act=theme], :root.sm header #out, :root.sm header #instbtn{display:none!important}
+:root.sm #menubtn{display:inline-flex;align-items:center;justify-content:center}
+:root.sm header .btn{min-width:44px;min-height:44px}
+:root.sm .tbar{flex-wrap:nowrap!important;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;margin-left:-2px;padding:2px}
+:root.sm .tbar::-webkit-scrollbar{display:none}
+:root.sm .tbar>*{flex:0 0 auto}
+:root.sm .tbar .btn{min-height:40px;padding-left:14px;padding-right:14px}
+:root.sm .code{font-size:15px;line-height:1.55}
+:root.sm input.form-control, :root.sm select.form-select, :root.sm textarea.form-control{font-size:16px;min-height:46px}
+:root.sm .btn, :root.sm .fact, :root.sm .seg button{min-height:44px}
+:root.sm .seg button{font-size:15px}
+:root.sm .symbar button{min-height:44px;min-width:46px}
+:root.sm .fpost .fact{padding-left:14px;padding-right:14px}
+:root[data-fit] .row>.col-6{width:50%}:root[data-fit] .row>.col-12{width:100%}:root[data-fit] .pfcover{height:150px}
 </style>
 </head>
 <body>
