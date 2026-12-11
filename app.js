@@ -815,7 +815,7 @@ async function adjustAvatar(file) {
 // =====================================================================
 // Round 4 (part 1): scale fixes, thumbnails, code posts, chat paging, code reviews. Needs round4.sql.
 // =====================================================================
-const APP_VERSION = '2026-12-11.3';
+const APP_VERSION = '2026-12-11.5';
 const PAGE = 15;
 let commTab = 'groups', LP = { n: 0, last: null }, chatMore = false;
 const CODE = {};                       // post id -> { lang, code }, used by Run / Fork / Copy
@@ -991,7 +991,7 @@ async function feedFilter0() {
 const moreBtn = () => LP.n === PAGE ? `<button class="btn btn-outline-primary w-100 mb-3" data-act="fmore" data-before="${esc(LP.last)}">Load more</button>` : '';
 async function vFeed() {
   postFile = null;
-  $('#home').innerHTML = `<form data-form="newpost" class="cardx"><textarea class="form-control mb-2" name="body" rows="3" maxlength="1000" placeholder="Share your opinion, a tip or what you are building"></textarea><div id="pprev"></div>
+  $('#home').innerHTML = `<div class="ghostmark" aria-hidden="true">CODERCONNECT</div><section class="pkhero"><div class="eyebrow">Developer community</div><h1>Code that opens in <em>full colour</em></h1><p>Share what you are building, learn one small step at a time, and write code together with friends.</p><div class="row2"><button class="cta" data-act="nav" data-v="play">Open the Playground <i>↗</i></button><button class="tl" data-act="nav" data-v="friends">Find friends ↗</button></div></section>`+`<form data-form="newpost" class="cardx"><textarea class="form-control mb-2" name="body" rows="3" maxlength="1000" placeholder="Share your opinion, a tip or what you are building"></textarea><div id="pprev"></div>
     <div id="codebox" hidden class="mb-2"><select class="form-select form-select-sm mb-2 w-auto" name="code_lang" aria-label="Code language"><option value="html">HTML</option><option value="css">CSS</option><option value="js">JavaScript</option></select><textarea class="form-control code tsm" name="code" rows="6" maxlength="4000" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="Paste or type your code (max 4000 characters)"></textarea></div>
     <div class="d-flex justify-content-between align-items-center gap-2 flex-wrap"><span class="d-flex gap-2"><label class="btn btn-sm btn-outline-primary mb-0">Add picture<input type="file" accept="image/jpeg,image/png,image/webp" hidden data-postimg></label><button type="button" class="btn btn-sm btn-outline-primary" data-act="ptogcode">Add code</button></span><button class="btn btn-sm btn-primary">Post</button></div></form>
     <div class="seg"><button data-act="fmode" data-m="all" class="${feedMode === 'all' ? 'on' : ''}">Everyone</button><button data-act="fmode" data-m="following" class="${feedMode === 'following' ? 'on' : ''}">Following</button><button data-act="fmode" data-m="saved" class="${feedMode === 'saved' ? 'on' : ''}">Saved</button></div>
@@ -1484,11 +1484,11 @@ function joinFromHash() {
 // =====================================================================
 
 // ---------- themes: Dark, Light, Neon ----------
-const THEMES = [['dark', 'Dark'], ['light', 'Light'], ['neon', 'Neon']];
-const curTheme = () => document.documentElement.getAttribute('data-ui') || 'dark';
+const THEMES = [['peacock', 'Peacock'], ['dark', 'Dark'], ['light', 'Light'], ['neon', 'Neon']];
+const curTheme = () => document.documentElement.getAttribute('data-ui') || 'peacock';
 function applyTheme(t) {
-  document.documentElement.setAttribute('data-ui', t); document.documentElement.setAttribute('data-bs-theme', t === 'light' ? 'light' : 'dark');
-  document.querySelector('meta[name=theme-color]')?.setAttribute('content', { dark: '#14112B', light: '#f4f5fb', neon: '#050816' }[t]); lsSet('cc_ui', t);
+  document.documentElement.setAttribute('data-ui', t); document.documentElement.setAttribute('data-bs-theme', (t === 'light' || t === 'peacock') ? 'light' : 'dark');
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', { peacock: '#E2E8E1', dark: '#14112B', light: '#f4f5fb', neon: '#050816' }[t]); lsSet('cc_ui2', t);
 }
 const cycleTheme = () => { const i = THEMES.findIndex(x => x[0] === curTheme()), n = THEMES[(i + 1) % THEMES.length]; applyTheme(n[0]); toast('Theme: ' + n[1]); };
 applyTheme(curTheme());
@@ -1521,7 +1521,7 @@ function cmdList() {
     ['Find developers', () => { homeTab = 'dev'; go('discover'); }], ['Friends', () => go('friends')], ['Groups', () => { commTab = 'groups'; go('communities'); }], ['Code reviews', () => { commTab = 'reviews'; go('communities'); }],
     ['Playground editor', () => { PG.s = 'ed'; go('play'); }], ['My projects', () => { PG.s = 'mine'; go('play'); }], ['Made in Playground', () => { PG.s = 'gal'; go('play'); }],
     ['Dev tools: JSON, colours, regex, Base64, JWT, gradient', () => { PG.s = 'tools'; go('play'); }], ['My profile', () => go('profile')], ['Edit profile', () => go('edit')],
-    ['Fine-tune effects: motion, light, texture, sound', () => window.fxOpen?.()], ['Open in a window: Feed, Tools, Learn…', () => window.fxOpen?.('windows')], ['Install app', installApp], ['Check for updates', () => checkVersion(true)], [document.documentElement.hasAttribute('data-fit') ? 'Screen fit: turn off (page looks too big or small)' : 'Screen fit: fit the page to my phone screen', () => setFit(document.documentElement.hasAttribute('data-fit') ? 'off' : 'force')], ['Switch theme (Dark, Light, Neon)', cycleTheme], ['Keyboard shortcuts', showShortcuts], ['Sign out', () => sb.auth.signOut()]];
+    ['Sound on/off', () => toast(window.fxToggleSound?.() ? 'Sound on' : 'Sound off')], ['Install app', installApp], ['Check for updates', () => checkVersion(true)], [document.documentElement.hasAttribute('data-fit') ? 'Screen fit: turn off (page looks too big or small)' : 'Screen fit: fit the page to my phone screen', () => setFit(document.documentElement.hasAttribute('data-fit') ? 'off' : 'force')], ['Switch theme (Dark, Light, Neon)', cycleTheme], ['Keyboard shortcuts', showShortcuts], ['Sign out', () => sb.auth.signOut()]];
   if (play) L.unshift(['Run code', () => pgRun()], ['Save project', () => acts.pgsave()], ['Open coding helper', () => { const p = $('#pghelp'); if (p.hidden) acts.pghelp(); }], ['Check my code', () => { const p = $('#pghelp'); if (p.hidden) acts.pghelp(); acts.helpcheck(); }], ['Start or manage live session', () => { const p = $('#pgcollab'); if (p.hidden) acts.pgcollab(); }]);
   if (play) SNIP.forEach(([n, k], i) => L.push(['Snippet: ' + n + ' (' + k.toUpperCase() + ')', () => insertSnippet(i)]));
   return L;
@@ -2158,7 +2158,7 @@ addEventListener('popstate', e => {
 
 // Menu sheet (phones show one ⋯ button instead of three text buttons)
 function openMenu() {
-  const items = [['🪟 Open this page in a window', () => window.fxWin?.(({ discover: 'feed', friends: 'friends', communities: 'groups', profile: 'profile' })[view] || 'feed')], ['🎛️ Fine-tune effects', () => window.fxOpen?.()], ['Notifications', () => openNotifs()], ['Commands and search', () => openCmd()], ['Switch theme', () => acts.theme?.({})], ['Install app', () => installApp()],
+  const items = [[window.fxSoundOn?.() ? '🔊 Sound: on (tap to mute)' : '🔇 Sound: off (tap to turn on)', () => toast(window.fxToggleSound?.() ? 'Sound on' : 'Sound off')], ['Notifications', () => openNotifs()], ['Commands and search', () => openCmd()], ['Switch theme', () => acts.theme?.({})], ['Install app', () => installApp()],
     ...(ADMIN ? [['Owner dashboard', () => openAdmin()]] : []), ['Blocked people', () => openBlocked()], ['Check for updates (v' + APP_VERSION + ')', () => checkVersion(true)], ['Keyboard shortcuts', () => showShortcuts()], ['Sign out', () => acts.logout?.({})]];
   $('#legalT').textContent = 'Menu';
   const box = $('#legalB'); box.innerHTML = items.map(([n], i) => `<button type="button" class="menuitem" data-mi="${i}">${esc(n)}</button>`).join('');
