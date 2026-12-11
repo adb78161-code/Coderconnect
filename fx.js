@@ -10,17 +10,17 @@
 
   // ---------------------------------------------------------------- settings
   const DEF = {
-    motion: { enter: reduce ? 'fade' : 'pop', speed: reduce ? 'off' : 'normal', page: reduce ? 'none' : 'slide', press: !reduce, stagger: !reduce },
+    motion: { enter: reduce ? 'fade' : 'auto', speed: reduce ? 'off' : 'normal', page: reduce ? 'none' : 'auto', press: !reduce, stagger: !reduce },
     light: { mode: reduce ? 'off' : 'spot', touch: reduce ? 'off' : 'ripple', glow: true, cards: true },
-    tex: { id: 'none', target: 'cards', strength: 30, size: 100 },
+    tex: { id: 'auto', target: 'both', strength: 24, size: 100 },
     sound: { on: true, vol: 40, pack: 'soft', all: true, off: {} },
-    vis: { mood: true, accent: 'auto', ambient: 'none', focus: 'off', aura: 'ring', auraColor: '#8b5cf6', shimmer: true, fab: true }
+    vis: { mood: true, accent: 'auto', ambient: reduce ? 'none' : 'auto', focus: 'auto', aura: 'ring', auraColor: '#8b5cf6', shimmer: true, fab: false }
   };
   let S;
-  try { S = JSON.parse(localStorage.getItem('cc_fx') || 'null'); } catch { S = null; }
+  try { S = JSON.parse(localStorage.getItem('cc_fx2') || 'null'); } catch { S = null; }
   const merge = (d, s) => { const o = {}; for (const k in d) o[k] = (d[k] && typeof d[k] === 'object' && !Array.isArray(d[k])) ? merge(d[k], (s && s[k]) || {}) : (s && k in s ? s[k] : d[k]); return o; };
   S = merge(DEF, S || {});
-  const save = () => { try { localStorage.setItem('cc_fx', JSON.stringify(S)); } catch { } };
+  const save = () => { try { localStorage.setItem('cc_fx2', JSON.stringify(S)); } catch { } };
 
   // ---------------------------------------------------------------- textures (drawn as SVG, no image files)
   const svg = (w, h, inner, defs = '') => `<svg xmlns='http://www.w3.org/2000/svg' width='${w}' height='${h}' viewBox='0 0 ${w} ${h}'>${defs ? '<defs>' + defs + '</defs>' : ''}${inner}</svg>`;
@@ -133,10 +133,17 @@ html[data-mood][data-view=discover]{--fxhue:265}html[data-mood][data-view=friend
 @keyframes fx-pg-zoom{0%{opacity:0;transform:scale(.94)}100%{opacity:1;transform:none}}
 @keyframes fx-pg-fade{0%{opacity:0}100%{opacity:1}}
 html[data-speed=slowmo]{--fxd:1500ms}html[data-speed=slow]{--fxd:900ms}html[data-speed=normal]{--fxd:420ms}html[data-speed=fast]{--fxd:220ms}html[data-speed=off]{--fxd:1ms}
+html[data-enter=auto]{--fxa:fx-pop}
+html[data-enter=auto] #app .fpost{--fxa:fx-fastslow;--fxe:cubic-bezier(0,.7,.25,1)}
+html[data-enter=auto] #app .nitem{--fxa:fx-slowfast;--fxe:cubic-bezier(.75,0,1,.6)}
+html[data-enter=auto] #app .ccard{--fxa:fx-flip}
+html[data-enter=auto] #app .pfc{--fxa:fx-zoom}
+html[data-enter=auto] .fxwin{--fxa:fx-bounce}
+html[data-enter=auto] #fxstudio .fxbox{--fxa:fx-elastic}
 html[data-enter=pop]{--fxa:fx-pop}html[data-enter=slowfast]{--fxa:fx-slowfast;--fxe:cubic-bezier(.75,0,1,.6)}html[data-enter=fastslow]{--fxa:fx-fastslow;--fxe:cubic-bezier(0,.7,.25,1)}
 html[data-enter=bounce]{--fxa:fx-bounce}html[data-enter=flip]{--fxa:fx-flip}html[data-enter=zoom]{--fxa:fx-zoom}html[data-enter=fade]{--fxa:fx-fade}html[data-enter=elastic]{--fxa:fx-elastic}html[data-enter=swing]{--fxa:fx-swing}
 html[data-enter]:not([data-enter=none]) :is(#app .cardx,#app .fpost,#app .ccard,#app .nitem,#app .pfc,.fxwin,#fxstudio .fxbox){animation:var(--fxa,fx-pop) var(--fxd) var(--fxe) both;animation-delay:var(--fxdl,0ms)}
-html[data-page=slide] #app.view{animation:fx-pg-slide var(--fxd) var(--fxe) both}html[data-page=rise] #app.view{animation:fx-pg-rise var(--fxd) var(--fxe) both}html[data-page=zoom] #app.view{animation:fx-pg-zoom var(--fxd) var(--fxe) both}html[data-page=fade] #app.view{animation:fx-pg-fade var(--fxd) var(--fxe) both}
+html[data-page=auto] #app.view{animation:fx-pg-slide var(--fxd) var(--fxe) both}html[data-page=auto][data-view=play] #app.view{animation:fx-pg-rise var(--fxd) var(--fxe) both}html[data-page=auto]:is([data-view=profile],[data-view=user]) #app.view{animation:fx-pg-zoom var(--fxd) var(--fxe) both}html[data-page=slide] #app.view{animation:fx-pg-slide var(--fxd) var(--fxe) both}html[data-page=rise] #app.view{animation:fx-pg-rise var(--fxd) var(--fxe) both}html[data-page=zoom] #app.view{animation:fx-pg-zoom var(--fxd) var(--fxe) both}html[data-page=fade] #app.view{animation:fx-pg-fade var(--fxd) var(--fxe) both}
 html[data-press] :is(.btn,.pill,.fact,.seg button,#nav button,.menuitem){transition:transform .18s cubic-bezier(.3,1.6,.5,1),box-shadow .2s,background-color .2s}
 html[data-press] :is(.btn,.pill,.fact,.seg button,#nav button,.menuitem):active{transform:scale(.92)}
 html[data-press] #nav button.on svg{animation:fx-elastic .5s both}
@@ -172,7 +179,7 @@ html[data-texcards] :is(.cardx,.fpost,.ccard,.pfc)::after{content:'';position:ab
 html[data-texbars] :is(header,#nav)::after{content:'';position:absolute;inset:0;pointer-events:none;background-image:var(--tex);background-size:var(--texsz,140px);opacity:var(--texop,.3)}
 html[data-texbars] :is(header,#nav){position:relative}html[data-texbars] header{position:sticky}html[data-texbars] #nav{position:fixed}
 /* ---- ambient canvas, focus */
-#fxamb{position:fixed;left:0;top:0;width:calc(100*var(--vw,1vw));height:calc(100*var(--dvh,1dvh));pointer-events:none;z-index:0;display:none}
+#fxamb{opacity:.6;position:fixed;left:0;top:0;width:calc(100*var(--vw,1vw));height:calc(100*var(--dvh,1dvh));pointer-events:none;z-index:0;display:none}
 html[data-amb] #fxamb{display:block}
 html[data-focus=card] #app:has(.fxfocus) :is(.cardx,.fpost,.ccard,.pfc):not(.fxfocus){opacity:.3;filter:blur(1.5px) saturate(.7);transition:opacity .35s,filter .35s}
 html[data-focus=card] #app .fxfocus{transform:scale(1.015);box-shadow:0 0 0 2px var(--fxacc),0 12px 40px #0008;z-index:3;transition:transform .35s,box-shadow .35s}
@@ -181,6 +188,7 @@ html[data-focus=read] #fxruler{display:block}
 #fxruler i{position:fixed;left:0;right:0;background:rgba(0,0,8,.62);backdrop-filter:blur(1.5px)}
 html[data-focus=zen] :is(header,#nav,.symbar){opacity:.08;pointer-events:none;transition:opacity .4s}
 html[data-focus=zen] :is(header,#nav):hover{opacity:1}
+html[data-zenlite] :is(header,#nav){opacity:.18;transition:opacity .4s}html[data-zenlite] :is(header,#nav):hover,html[data-zenlite] :is(header,#nav):focus-within{opacity:1}
 #fxzenx{position:fixed;right:10px;top:calc(8px + env(safe-area-inset-top));z-index:2100;display:none;padding:7px 12px;border-radius:99px;border:1px solid var(--fxacc);background:#000a;color:#fff;font-size:13px}
 html[data-focus=zen] #fxzenx{display:block}
 /* ---- personal visuals */
@@ -196,6 +204,7 @@ html[data-shimmer] .pf h1,html[data-shimmer] header .brand{background:linear-gra
 html[data-mood] body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:0;background:radial-gradient(70vmax 45vmax at 12% -8%,hsl(var(--fxhue) 90% 55%/.20),transparent 70%),radial-gradient(60vmax 40vmax at 100% 105%,hsl(calc(var(--fxhue) + 60) 90% 55%/.14),transparent 70%)}
 /* ---- embedded window mode */
 html.embed :is(header,#nav,#fxfab,#fxwdock){display:none!important}
+#fxwinbtn{font-size:17px;line-height:1;min-width:44px}
 html.embed main{padding-top:8px!important;padding-bottom:16px!important}
 /* ---- studio + windows chrome */
 #fxfab{position:fixed;right:12px;bottom:calc(var(--navh,64px) + 14px + env(safe-area-inset-bottom));z-index:1700;width:46px;height:46px;border-radius:50%;border:1px solid color-mix(in srgb,var(--fxacc) 60%,transparent);background:radial-gradient(circle at 30% 25%,color-mix(in srgb,var(--fxacc) 55%,#fff 0),#10122a);color:#fff;font-size:21px;box-shadow:0 0 18px color-mix(in srgb,var(--fxacc) 60%,transparent);display:none}
@@ -250,8 +259,12 @@ html:not([data-fab]) #fxfab{display:none!important}
   const light = mk('div', 'fxlight'), texl = mk('div', 'fxtex'), amb = mk('canvas', 'fxamb'), ruler = mk('div', 'fxruler');
   ruler.innerHTML = '<i id="fxr1"></i><i id="fxr2"></i>';
   const zenx = mk('button', 'fxzenx'); zenx.type = 'button'; zenx.textContent = 'Exit focus ✕'; zenx.onclick = () => { S.vis.focus = 'off'; save(); apply(); };
-  const fab = mk('button', 'fxfab'); fab.type = 'button'; fab.setAttribute('aria-label', 'Style Studio'); fab.textContent = '✨';
+  const fab = mk('button', 'fxfab'); fab.type = 'button'; fab.setAttribute('aria-label', 'Fine-tune effects'); fab.textContent = '✨';
   let viewNow = 'discover';
+  const AMBAUTO = { discover: 'stars', friends: 'fireflies', communities: 'bubbles', play: 'code', profile: 'fireflies', user: 'fireflies', edit: 'fireflies', chat: 'stars', post: 'stars' };
+  const ambNow = () => S.vis.ambient === 'auto' ? (AMBAUTO[viewNow] || 'stars') : S.vis.ambient;
+  const fine = matchMedia('(pointer: fine)').matches;
+  const focusNow = () => S.vis.focus === 'auto' ? (fine ? 'card' : 'off') : S.vis.focus;
 
   // ---------------------------------------------------------------- apply settings
   function measureChrome() {
@@ -265,14 +278,14 @@ html:not([data-fab]) #fxfab{display:none!important}
     R.dataset.light = l.mode; R.toggleAttribute('data-glow', !!l.glow); R.toggleAttribute('data-cardlight', !!l.cards && l.mode !== 'off' || !!l.cards);
     R.toggleAttribute('data-mood', !!v.mood); R.toggleAttribute('data-shimmer', !!v.shimmer); R.toggleAttribute('data-fab', !!v.fab && !EMBED);
     if (v.accent && v.accent !== 'auto') R.style.setProperty('--fxacc', v.accent); else R.style.removeProperty('--fxacc');
-    R.dataset.aura = v.aura; R.style.setProperty('--auc', v.auraColor); R.dataset.focus = v.focus;
+    R.dataset.aura = v.aura; R.style.setProperty('--auc', v.auraColor); R.dataset.focus = focusNow();
     let id = t.id; if (id === 'auto') id = AUTOTEX[viewNow] || 'none';
     const on = id !== 'none' && TEX[id];
     R.style.setProperty('--tex', on ? texUrl(id) : 'none'); R.style.setProperty('--texop', (t.strength / 100).toFixed(2));
     R.style.setProperty('--texsz', on ? Math.round(TEX[id][3] * t.size / 100) + 'px' : '140px');
     R.toggleAttribute('data-texbg', !!on && /^(bg|both|all)$/.test(t.target)); R.toggleAttribute('data-texcards', !!on && /^(cards|both|all)$/.test(t.target)); R.toggleAttribute('data-texbars', !!on && /^(bars|all)$/.test(t.target));
-    R.toggleAttribute('data-amb', v.ambient !== 'none' && !EMBED); ambStart();
-    if (v.focus !== 'read') ruler.style.display = ''; measureChrome();
+    R.toggleAttribute('data-amb', ambNow() !== 'none' && !EMBED); ambStart();
+    if (focusNow() !== 'read') ruler.style.display = ''; measureChrome();
   }
 
   // ---------------------------------------------------------------- pointer: light, ripples, card glow, focus
@@ -282,11 +295,12 @@ html:not([data-fab]) #fxfab{display:none!important}
     const [x, y] = pos(e); R.style.setProperty('--lx', x + 'px'); R.style.setProperty('--ly', y + 'px');
     if (S.light.mode === 'spot' || S.light.mode === 'neon' || S.light.mode === 'torch') { light.classList.add('on'); clearTimeout(lightT); if (e.pointerType !== 'mouse') lightT = setTimeout(() => light.classList.remove('on'), 900); }
     const c = e.target.closest?.('.cardx,.fpost,.ccard'); if (c && S.light.cards) { const r = c.getBoundingClientRect(), z = zf(); c.style.setProperty('--mx', (e.clientX - r.left) / z + 'px'); c.style.setProperty('--my', (e.clientY - r.top) / z + 'px'); }
-    if (S.vis.focus === 'read') { const r1 = $('#fxr1'), r2 = $('#fxr2'), h = 54; r1.style.top = '0'; r1.style.height = Math.max(0, y - h) + 'px'; r2.style.top = (y + h) + 'px'; r2.style.bottom = '0'; }
+    if (focusNow() === 'read') { const r1 = $('#fxr1'), r2 = $('#fxr2'), h = 54; r1.style.top = '0'; r1.style.height = Math.max(0, y - h) + 'px'; r2.style.top = (y + h) + 'px'; r2.style.bottom = '0'; }
   }
   addEventListener('pointermove', moveLight, { passive: true });
   addEventListener('pointerleave', () => light.classList.remove('on'));
   addEventListener('pointerup', e => { if (e.pointerType !== 'mouse') lightT = setTimeout(() => light.classList.remove('on'), 350); }, { passive: true });
+  function burst(x, y) { if (reduce) return; for (let i = 0; i < 9; i++) { const d = document.createElement('div'); d.className = 'fxspk'; const a = Math.PI * 2 * i / 9 + Math.random() * .5, r = 26 + Math.random() * 30; d.style.left = x + 'px'; d.style.top = y + 'px'; d.style.setProperty('--dx', Math.cos(a) * r + 'px'); d.style.setProperty('--dy', Math.sin(a) * r + 'px'); document.body.append(d); setTimeout(() => d.remove(), 800); } }
   addEventListener('pointerdown', e => {
     moveLight(e);
     const [x, y] = pos(e), mode = S.light.touch;
@@ -294,12 +308,16 @@ html:not([data-fab]) #fxfab{display:none!important}
       if (mode === 'ripple' || mode === 'ring') { const d = document.createElement('div'); d.className = mode === 'ring' ? 'fxring' : 'fxrip'; d.style.left = x + 'px'; d.style.top = y + 'px'; document.body.append(d); setTimeout(() => d.remove(), 900); }
       if (mode === 'sparkle') for (let i = 0; i < 9; i++) { const d = document.createElement('div'); d.className = 'fxspk'; const a = Math.PI * 2 * i / 9 + Math.random() * .5, r = 26 + Math.random() * 30; d.style.left = x + 'px'; d.style.top = y + 'px'; d.style.setProperty('--dx', Math.cos(a) * r + 'px'); d.style.setProperty('--dy', Math.sin(a) * r + 'px'); document.body.append(d); setTimeout(() => d.remove(), 800); }
     }
+    const pa = e.target.closest?.('[data-act]')?.dataset.act; if (pa && /like|follow|accept|^add$|publish|^post|save|invite/.test(pa) && mode !== 'sparkle') burst(x, y);
     const c = e.target.closest?.('.cardx,.fpost,.ccard'); if (c) { c.classList.add('fxlit'); setTimeout(() => c.classList.remove('fxlit'), 700); }
-    if (S.vis.focus === 'card') { const f = e.target.closest?.('#app .cardx,#app .fpost,#app .ccard,#app .pfc'); if (f !== lastFocus) { lastFocus?.classList.remove('fxfocus'); lastFocus = f || null; f?.classList.add('fxfocus'); } }
+    if (focusNow() === 'card') { const f = e.target.closest?.('#app .cardx,#app .fpost,#app .ccard,#app .pfc'); if (f !== lastFocus) { lastFocus?.classList.remove('fxfocus'); lastFocus = f || null; f?.classList.add('fxfocus'); } }
     // sounds for any tap on a control
     if (S.sound.all) { const b = e.target.closest?.('[data-act],button,a[href],.nitem,.form-check-input,summary'); if (b && !b.closest('#fxstudio .fxplay')) sound(actSound(b.dataset?.act || (b.closest('#nav') ? 'nav' : ''))); }
   }, { capture: true, passive: true });
-  addEventListener('pointerover', e => { if (S.vis.focus === 'card' && e.pointerType === 'mouse') { const f = e.target.closest?.('#app .cardx,#app .fpost,#app .ccard,#app .pfc'); if (f && f !== lastFocus) { lastFocus?.classList.remove('fxfocus'); lastFocus = f; f.classList.add('fxfocus'); } } }, { passive: true });
+  addEventListener('pointerover', e => { if (focusNow() === 'card' && e.pointerType === 'mouse') { const f = e.target.closest?.('#app .cardx,#app .fpost,#app .ccard,#app .pfc'); if (f && f !== lastFocus) { lastFocus?.classList.remove('fxfocus'); lastFocus = f; f.classList.add('fxfocus'); } } }, { passive: true });
+  // coding: while you type in the editor, the bars fade so the code gets the focus
+  document.addEventListener('focusin', e => { if (e.target.matches?.('textarea.code,[data-pgcode]') && S.vis.focus !== 'off') R.setAttribute('data-zenlite', ''); });
+  document.addEventListener('focusout', e => { if (e.target.matches?.('textarea.code,[data-pgcode]')) R.removeAttribute('data-zenlite'); });
   // drag and drop sounds (files, text, and our windows)
   document.addEventListener('dragstart', () => sound('drag'), true); document.addEventListener('drop', () => sound('drop'), true);
   document.addEventListener('change', e => { if (e.target.type === 'file' && e.target.files?.length) sound('drop'); }, true);
@@ -309,7 +327,7 @@ html:not([data-fab]) #fxfab{display:none!important}
 
   // ---------------------------------------------------------------- page hooks: mood, stagger, texture per section, bell sound
   const goOrig = window.go;
-  if (typeof goOrig === 'function') window.go = function (v, a) { viewNow = v; R.dataset.view = v; if (S.tex.id === 'auto') apply(); const r = goOrig.apply(this, arguments); setTimeout(measureChrome, 60); return r; };
+  if (typeof goOrig === 'function') window.go = function (v, a) { const pa = ambNow(); viewNow = v; R.dataset.view = v; if (S.tex.id === 'auto') apply(); else if (pa !== ambNow()) apply(); const r = goOrig.apply(this, arguments); setTimeout(measureChrome, 60); return r; };
   const app = $('#app');
   if (app) new MutationObserver(() => {
     if (!S.motion.stagger) return; let i = 0;
@@ -340,7 +358,7 @@ html:not([data-fab]) #fxfab{display:none!important}
     ctx.globalAlpha = 1;
   }
   function ambStart() {
-    cancelAnimationFrame(raf); raf = 0; const m = S.vis.ambient;
+    cancelAnimationFrame(raf); raf = 0; const m = ambNow();
     if (m === 'none' || EMBED || document.hidden) { ambMode = 'none'; ctx && ctx.clearRect(0, 0, W, H); return; }
     ambMode = m; ambSize(); ambInit(); slow = 0; raf = requestAnimationFrame(ambTick);
   }
@@ -379,10 +397,20 @@ html:not([data-fab]) #fxfab{display:none!important}
     winRender();
   }
   window.fxWin = winOpen;
+  const curKey = () => ({ discover: 'feed', friends: 'friends', communities: 'groups', chat: 'friends', community: 'groups', profile: 'profile', user: 'profile', edit: 'profile', post: 'feed' }[viewNow]) || (viewNow === 'play' ? ({ learn: 'learn', tools: 'tools', gal: 'gallery', mine: 'mine' }[(typeof PG !== 'undefined' && PG.s)] || 'play') : 'feed');
+  const navKey = v => ({ discover: 'feed', friends: 'friends', communities: 'groups', play: 'play', profile: 'profile' }[v] || 'feed');
+  if (!EMBED) {   // a ⧉ button in the header opens whatever page you are on in its own window
+    const hd = $('header'), wb = document.createElement('button'); wb.id = 'fxwinbtn'; wb.type = 'button'; wb.className = 'btn btn-sm btn-outline-primary'; wb.title = 'Open this page in its own window'; wb.setAttribute('aria-label', 'Open this page in its own window'); wb.textContent = '⧉';
+    wb.onclick = () => winOpen(curKey()); const mb = $('#menubtn'); if (mb && mb.parentNode) mb.parentNode.insertBefore(wb, mb); else if (hd) hd.append(wb);
+    // press and hold a bottom tab or a Playground tab to open it in a window
+    let lp = 0, lpEl = null;
+    document.addEventListener('pointerdown', e => { const b = e.target.closest?.('#nav button[data-v],[data-act=pgs]'); if (!b) return; lpEl = b; lp = setTimeout(() => { lp = 0; const k = b.dataset.act === 'pgs' ? ({ ed: 'play', mine: 'mine', gal: 'gallery', learn: 'learn', tools: 'tools' }[b.dataset.s] || 'play') : navKey(b.dataset.v); winOpen(k); const stop = ev => { ev.stopPropagation(); ev.preventDefault(); }; b.addEventListener('click', stop, { capture: true, once: true }); setTimeout(() => b.removeEventListener('click', stop, true), 600); }, 550); }, true);
+    ['pointerup', 'pointercancel', 'pointermove', 'scroll'].forEach(t => document.addEventListener(t, ev => { if (lp && (t !== 'pointermove' || !lpEl || !lpEl.contains(ev.target))) { clearTimeout(lp); lp = 0; } }, { passive: true, capture: true }));
+  }
   addEventListener('popstate', () => { /* windows stay open when the page behind changes */ });
 
   // ---------------------------------------------------------------- Style Studio
-  const studio = mk('div', 'fxstudio'); studio.setAttribute('role', 'dialog'); studio.setAttribute('aria-modal', 'true'); studio.setAttribute('aria-label', 'Style Studio');
+  const studio = mk('div', 'fxstudio'); studio.setAttribute('role', 'dialog'); studio.setAttribute('aria-modal', 'true'); studio.setAttribute('aria-label', 'Fine-tune effects');
   let tab = 'motion';
   const TABS = [['motion', '🎬 Movement'], ['light', '💡 Lighting'], ['tex', '🐆 Texture'], ['sound', '🔊 Sound'], ['vis', '🎨 Visual'], ['windows', '🪟 Windows'], ['vibes', '✨ Vibes']];
   const chip = (path, val, label) => `<button type="button" class="fxc ${get(path) === val ? 'on' : ''}" data-set="${path}" data-val="${esc(val)}">${label}</button>`;
@@ -391,9 +419,9 @@ html:not([data-fab]) #fxfab{display:none!important}
   const setv = (p, v) => { const ks = p.split('.'), last = ks.pop(); ks.reduce((o, k) => o[k], S)[last] = v; };
   const slider = (path, label, min, max, unit = '') => `<div class="fxsl"><span>${label}</span><input type="range" min="${min}" max="${max}" value="${get(path)}" data-range="${path}" aria-label="${label}"><span>${get(path)}${unit}</span></div>`;
   function body() {
-    if (tab === 'motion') return `<h4>How things appear</h4><div class="fxrow">${[['pop', '💥 Pop up'], ['slowfast', '🐢→🐇 Slow then fast'], ['fastslow', '🐇→🐢 Fast then slow'], ['bounce', '🏀 Bounce'], ['elastic', '🎈 Elastic'], ['flip', '🔄 Flip'], ['swing', '🚪 Swing'], ['zoom', '🔍 Zoom in'], ['fade', '🌫️ Fade'], ['none', '⛔ None']].map(([v, l]) => chip('motion.enter', v, l)).join('')}</div>
+    if (tab === 'motion') return `<h4>How things appear</h4><div class="fxrow">${[['auto', '🤖 Auto (best for each part)'], ['pop', '💥 Pop up'], ['slowfast', '🐢→🐇 Slow then fast'], ['fastslow', '🐇→🐢 Fast then slow'], ['bounce', '🏀 Bounce'], ['elastic', '🎈 Elastic'], ['flip', '🔄 Flip'], ['swing', '🚪 Swing'], ['zoom', '🔍 Zoom in'], ['fade', '🌫️ Fade'], ['none', '⛔ None']].map(([v, l]) => chip('motion.enter', v, l)).join('')}</div>
       <h4>Speed</h4><div class="fxrow">${[['slowmo', '🎞️ Slow motion'], ['slow', 'Slow'], ['normal', 'Normal'], ['fast', 'Fast'], ['off', 'Instant']].map(([v, l]) => chip('motion.speed', v, l)).join('')}</div>
-      <h4>Moving between pages</h4><div class="fxrow">${[['slide', 'Slide'], ['rise', 'Rise'], ['zoom', 'Zoom'], ['fade', 'Fade'], ['none', 'None']].map(([v, l]) => chip('motion.page', v, l)).join('')}</div>
+      <h4>Moving between pages</h4><div class="fxrow">${[['auto', '🤖 Auto'], ['slide', 'Slide'], ['rise', 'Rise'], ['zoom', 'Zoom'], ['fade', 'Fade'], ['none', 'None']].map(([v, l]) => chip('motion.page', v, l)).join('')}</div>
       <h4>Extras</h4><div class="fxrow">${tog('motion.press', 'Buttons spring when pressed')}${tog('motion.stagger', 'Cards appear one after another')}</div>
       <div class="fxdemo" id="fxdemo"><b>Preview</b></div><button type="button" class="fxc" data-replay>▶ Replay</button><p class="fxnote">Your phone's “reduce motion” setting starts you on gentle fades. You can change that here.</p>`;
     if (tab === 'light') return `<h4>Light that follows your finger or cursor</h4><div class="fxrow">${[['spot', '🔦 Spotlight'], ['neon', '🌈 Neon glow'], ['torch', '🕯️ Torch in the dark'], ['aurora', '🌌 Aurora'], ['pulse', '💓 Pulse'], ['off', 'Off']].map(([v, l]) => chip('light.mode', v, l)).join('')}</div>
@@ -409,12 +437,12 @@ html:not([data-fab]) #fxfab{display:none!important}
       <p class="fxnote">Sounds are made inside your phone, so nothing is downloaded. Phones stay silent until your first tap, and silent mode may mute them.</p>`;
     if (tab === 'vis') return `<h4>Mood by section</h4><div class="fxrow">${tog('vis.mood', 'Each page has its own colour mood')}${tog('vis.shimmer', 'Shimmering names')}${tog('vis.fab', 'Show ✨ button')}</div>
       <h4>Accent colour</h4><div class="fxrow">${chip('vis.accent', 'auto', '🎯 Follow section')}${['#8b5cf6', '#00e5ff', '#22c55e', '#f59e0b', '#ff4fa3', '#ff5a36'].map(c => `<button type="button" class="fxc ${S.vis.accent === c ? 'on' : ''}" data-set="vis.accent" data-val="${c}" style="background:${c};min-width:46px" aria-label="${c}"></button>`).join('')}<input type="color" value="${S.vis.accent === 'auto' ? '#8b5cf6' : S.vis.accent}" data-color="vis.accent" aria-label="Custom accent colour" style="width:46px;height:42px;border:0;background:none"></div>
-      <h4>Background effect</h4><div class="fxrow">${[['none', 'None'], ['stars', '⭐ Stars'], ['fireflies', '🪲 Fireflies'], ['bubbles', '🫧 Bubbles'], ['snow', '❄️ Snow'], ['code', '👨‍💻 Code rain']].map(([v, l]) => chip('vis.ambient', v, l)).join('')}</div>
-      <h4>Focus area</h4><div class="fxrow">${[['off', 'Off'], ['card', '🎯 Spotlight one card'], ['read', '📖 Reading line'], ['zen', '🧘 Zen (hide bars)']].map(([v, l]) => chip('vis.focus', v, l)).join('')}</div>
+      <h4>Background effect</h4><div class="fxrow">${[['auto', '🤖 Auto by page'], ['none', 'None'], ['stars', '⭐ Stars'], ['fireflies', '🪲 Fireflies'], ['bubbles', '🫧 Bubbles'], ['snow', '❄️ Snow'], ['code', '👨‍💻 Code rain']].map(([v, l]) => chip('vis.ambient', v, l)).join('')}</div>
+      <h4>Focus area</h4><div class="fxrow">${[['auto', '🤖 Auto'], ['off', 'Off'], ['card', '🎯 Spotlight one card'], ['read', '📖 Reading line'], ['zen', '🧘 Zen (hide bars)']].map(([v, l]) => chip('vis.focus', v, l)).join('')}</div>
       <h4>Profile aura (around your picture)</h4><div class="fxrow">${[['none', 'None'], ['ring', '💍 Glow ring'], ['pulse', '💓 Pulse'], ['rainbow', '🌈 Rainbow'], ['flame', '🔥 Flame']].map(([v, l]) => chip('vis.aura', v, l)).join('')}<input type="color" value="${S.vis.auraColor}" data-color="vis.auraColor" aria-label="Aura colour" style="width:46px;height:42px;border:0;background:none"></div>
       <p class="fxnote">Focus tips: “Spotlight” dims every card except the one you touch. “Reading line” darkens everything except a strip around your finger. “Zen” fades the bars while you code.</p>`;
     if (tab === 'windows') return `<p class="fxnote" style="margin-top:0">Open parts of CoderConnect in their own windows. Drag them by the title bar, resize from the corner, minimise to the dock, or tap ↗ to pop one out into a real browser window. On phones a window fills the screen between the bars.</p><div class="fxapps">${APPS.map(([k, i, n]) => `<button type="button" class="fxapp" data-win="${k}"><i>${i}</i>${n}</button>`).join('')}</div>`;
-    if (tab === 'vibes') return `<p class="fxnote" style="margin-top:0">One tap sets movement, light, texture, sound and visuals together.</p><div class="fxapps">${VIBES.map((v, i) => `<button type="button" class="fxapp" data-vibe="${i}"><i>${v.i}</i>${v.n}</button>`).join('')}<button type="button" class="fxapp" data-vibe="reset"><i>↩️</i>Back to default</button></div>`;
+    if (tab === 'vibes') return `<p class="fxnote" style="margin-top:0">The app already runs these effects by itself, matched to each page. You only need this panel to change something. One tap sets movement, light, texture, sound and visuals together.</p><div class="fxapps">${VIBES.map((v, i) => `<button type="button" class="fxapp" data-vibe="${i}"><i>${v.i}</i>${v.n}</button>`).join('')}<button type="button" class="fxapp" data-vibe="reset"><i>↩️</i>Back to default</button></div>`;
   }
   const VIBES = [
     { n: 'Cyberpunk', i: '🌃', s: { motion: { enter: 'slowfast', speed: 'fast', page: 'slide' }, light: { mode: 'neon', touch: 'sparkle' }, tex: { id: 'hex', target: 'both', strength: 28 }, sound: { pack: 'scifi' }, vis: { accent: '#00e5ff', ambient: 'code', aura: 'pulse', auraColor: '#00e5ff' } } },
@@ -427,7 +455,7 @@ html:not([data-fab]) #fxfab{display:none!important}
   ];
   const deepSet = (t, s) => { for (const k in s) { if (s[k] && typeof s[k] === 'object') deepSet(t[k], s[k]); else t[k] = s[k]; } };
   function render() {
-    studio.innerHTML = `<div class="fxbox"><div class="fxh"><b>✨ Style Studio</b><button type="button" class="fxx" data-close aria-label="Close">✕</button></div><div class="fxtabs" role="tablist">${TABS.map(([k, l]) => `<button type="button" role="tab" class="${tab === k ? 'on' : ''}" data-tab="${k}">${l}</button>`).join('')}</div><div class="fxbody">${body()}</div></div>`;
+    studio.innerHTML = `<div class="fxbox"><div class="fxh"><b>🎛️ Fine-tune effects</b><button type="button" class="fxx" data-close aria-label="Close">✕</button></div><div class="fxtabs" role="tablist">${TABS.map(([k, l]) => `<button type="button" role="tab" class="${tab === k ? 'on' : ''}" data-tab="${k}">${l}</button>`).join('')}</div><div class="fxbody">${body()}</div></div>`;
   }
   function open(t) { if (t) tab = t; render(); studio.classList.add('open'); sound('open'); }
   function close() { studio.classList.remove('open'); sound('close'); }
