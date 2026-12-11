@@ -11,6 +11,8 @@ if (!C || C.SUPABASE_URL.includes('YOUR-PROJECT')) {
 }
 const sb = supabase.createClient(new URL(C.SUPABASE_URL.trim()).origin, C.SUPABASE_ANON_KEY.trim());
 let recovering = location.hash.includes('type=recovery');
+const EMB = new URLSearchParams(location.search).get('embed') || '';
+if (EMB) document.documentElement.classList.add('embed');
 let me = null, profile = null, view = 'discover', openChat = null, postChan = null, msgChan = null;
 
 // ---------- helpers ----------
@@ -84,7 +86,8 @@ async function boot() {
   profile = data;
   if (!profile) return renderSetup();
   $('#nav').classList.remove('d-none'); $('#out').classList.remove('d-none'); document.body.classList.add('authed');
-  subscribeMessages(); startPresence(); notifInit(); adminInit();
+  if (!EMB) { subscribeMessages(); startPresence(); notifInit(); } adminInit();
+  if (EMB) { const E = { feed: () => go('discover'), friends: () => go('friends'), groups: () => go('communities'), profile: () => go('profile'), play: () => { PG.s = 'ed'; go('play'); }, learn: () => { PG.s = 'learn'; go('play'); }, tools: () => { PG.s = 'tools'; go('play'); }, gallery: () => { PG.s = 'gal'; go('play'); }, mine: () => { PG.s = 'mine'; go('play'); }, notifs: () => { go('discover'); setTimeout(openNotifs, 400); } }; return (E[EMB] || E.feed)(); }
   location.hash.startsWith('#p=') ? openShared(location.hash.slice(3)) : location.hash.startsWith('#u=') ? go('user', location.hash.slice(3)) : location.hash.startsWith('#f=') ? go('post', location.hash.slice(3)) : location.hash.startsWith('#c=') ? joinFromHash() : go('discover');
 }
 sb.auth.onAuthStateChange((ev) => { if (ev === 'PASSWORD_RECOVERY') { recovering = true; renderNewPass(); } if (ev === 'SIGNED_OUT') { me = null; try { NOTE.chan && sb.removeChannel(NOTE.chan); } catch { } NOTE.chan = null; setBell(0); renderAuth(); } });
@@ -811,7 +814,7 @@ async function adjustAvatar(file) {
 // =====================================================================
 // Round 4 (part 1): scale fixes, thumbnails, code posts, chat paging, code reviews. Needs round4.sql.
 // =====================================================================
-const APP_VERSION = '2026-12-09.3';
+const APP_VERSION = '2026-12-11.1';
 const PAGE = 15;
 let commTab = 'groups', LP = { n: 0, last: null }, chatMore = false;
 const CODE = {};                       // post id -> { lang, code }, used by Run / Fork / Copy
@@ -1517,7 +1520,7 @@ function cmdList() {
     ['Find developers', () => { homeTab = 'dev'; go('discover'); }], ['Friends', () => go('friends')], ['Groups', () => { commTab = 'groups'; go('communities'); }], ['Code reviews', () => { commTab = 'reviews'; go('communities'); }],
     ['Playground editor', () => { PG.s = 'ed'; go('play'); }], ['My projects', () => { PG.s = 'mine'; go('play'); }], ['Made in Playground', () => { PG.s = 'gal'; go('play'); }],
     ['Dev tools: JSON, colours, regex, Base64, JWT, gradient', () => { PG.s = 'tools'; go('play'); }], ['My profile', () => go('profile')], ['Edit profile', () => go('edit')],
-    ['Install app', installApp], ['Check for updates', () => checkVersion(true)], [document.documentElement.hasAttribute('data-fit') ? 'Screen fit: turn off (page looks too big or small)' : 'Screen fit: fit the page to my phone screen', () => setFit(document.documentElement.hasAttribute('data-fit') ? 'off' : 'force')], ['Switch theme (Dark, Light, Neon)', cycleTheme], ['Keyboard shortcuts', showShortcuts], ['Sign out', () => sb.auth.signOut()]];
+    ['Style Studio: motion, light, texture, sound, visuals', () => window.fxOpen?.()], ['Open in a window: Feed, Tools, Learn…', () => window.fxOpen?.('windows')], ['Install app', installApp], ['Check for updates', () => checkVersion(true)], [document.documentElement.hasAttribute('data-fit') ? 'Screen fit: turn off (page looks too big or small)' : 'Screen fit: fit the page to my phone screen', () => setFit(document.documentElement.hasAttribute('data-fit') ? 'off' : 'force')], ['Switch theme (Dark, Light, Neon)', cycleTheme], ['Keyboard shortcuts', showShortcuts], ['Sign out', () => sb.auth.signOut()]];
   if (play) L.unshift(['Run code', () => pgRun()], ['Save project', () => acts.pgsave()], ['Open coding helper', () => { const p = $('#pghelp'); if (p.hidden) acts.pghelp(); }], ['Check my code', () => { const p = $('#pghelp'); if (p.hidden) acts.pghelp(); acts.helpcheck(); }], ['Start or manage live session', () => { const p = $('#pgcollab'); if (p.hidden) acts.pgcollab(); }]);
   if (play) SNIP.forEach(([n, k], i) => L.push(['Snippet: ' + n + ' (' + k.toUpperCase() + ')', () => insertSnippet(i)]));
   return L;
@@ -1609,7 +1612,7 @@ const sigGet = () => { try { return localStorage.getItem('cc_sig') || ''; } catc
 const sigSet = v => { try { localStorage.setItem('cc_sig', v); } catch { } };
 async function serverSig() {
   try {
-    const parts = await Promise.all(['app.js', 'index.html'].map(async f => {
+    const parts = await Promise.all(['app.js', 'index.html', 'fx.js'].map(async f => {
       const r = await fetch(f + '?s=' + Date.now(), { method: 'HEAD', cache: 'no-store' }); if (!r.ok) return '';
       return r.headers.get('etag') || ((r.headers.get('last-modified') || '') + '|' + (r.headers.get('content-length') || ''));
     }));
@@ -1618,6 +1621,7 @@ async function serverSig() {
 }
 const editing = () => { const a = document.activeElement; return !!a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && (a.value || '').length > 0; };
 async function checkVersion(manual) {
+  if (EMB) return;
   try {
     const sig = await serverSig(); let newer = false, tag = null;
     if (sig) {
@@ -2120,10 +2124,11 @@ new MutationObserver(() => { if (view === 'play') requestAnimationFrame(fitEdito
 // Back button: every page you open is one step; Back at Home asks you to press again before leaving the app
 const _go = go; let navBack = false, navDepth = 0, exitArmed = 0, histReady = false;
 go = function (v, arg) {
-  if (!navBack && me && histReady) { try { history.pushState({ v, arg, d: ++navDepth }, ''); } catch { } }
+  if (!navBack && me && histReady && !EMB) { try { history.pushState({ v, arg, d: ++navDepth }, ''); } catch { } }
   navBack = false; _go(v, arg);
 };
-function histInit() {   // needs a tap first: phones ignore history entries added without one
+function histInit() {
+  if (EMB) return;   // needs a tap first: phones ignore history entries added without one
   if (histReady) return; histReady = true;
   try { history.replaceState({ root: 1 }, ''); history.pushState({ v: view || 'discover', d: ++navDepth }, ''); } catch { }
 }
@@ -2145,7 +2150,7 @@ addEventListener('popstate', e => {
 
 // Menu sheet (phones show one ⋯ button instead of three text buttons)
 function openMenu() {
-  const items = [['Notifications', () => openNotifs()], ['Commands and search', () => openCmd()], ['Switch theme', () => acts.theme?.({})], ['Install app', () => installApp()],
+  const items = [['✨ Style Studio', () => window.fxOpen?.()], ['🪟 Open windows', () => window.fxOpen?.('windows')], ['Notifications', () => openNotifs()], ['Commands and search', () => openCmd()], ['Switch theme', () => acts.theme?.({})], ['Install app', () => installApp()],
     ...(ADMIN ? [['Owner dashboard', () => openAdmin()]] : []), ['Blocked people', () => openBlocked()], ['Check for updates (v' + APP_VERSION + ')', () => checkVersion(true)], ['Keyboard shortcuts', () => showShortcuts()], ['Sign out', () => acts.logout?.({})]];
   $('#legalT').textContent = 'Menu';
   const box = $('#legalB'); box.innerHTML = items.map(([n], i) => `<button type="button" class="menuitem" data-mi="${i}">${esc(n)}</button>`).join('');
