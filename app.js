@@ -814,7 +814,7 @@ async function adjustAvatar(file) {
 // =====================================================================
 // Round 4 (part 1): scale fixes, thumbnails, code posts, chat paging, code reviews. Needs round4.sql.
 // =====================================================================
-const APP_VERSION = '2026-12-11.1';
+const APP_VERSION = '2026-12-11.2';
 const PAGE = 15;
 let commTab = 'groups', LP = { n: 0, last: null }, chatMore = false;
 const CODE = {};                       // post id -> { lang, code }, used by Run / Fork / Copy
@@ -1520,7 +1520,7 @@ function cmdList() {
     ['Find developers', () => { homeTab = 'dev'; go('discover'); }], ['Friends', () => go('friends')], ['Groups', () => { commTab = 'groups'; go('communities'); }], ['Code reviews', () => { commTab = 'reviews'; go('communities'); }],
     ['Playground editor', () => { PG.s = 'ed'; go('play'); }], ['My projects', () => { PG.s = 'mine'; go('play'); }], ['Made in Playground', () => { PG.s = 'gal'; go('play'); }],
     ['Dev tools: JSON, colours, regex, Base64, JWT, gradient', () => { PG.s = 'tools'; go('play'); }], ['My profile', () => go('profile')], ['Edit profile', () => go('edit')],
-    ['Style Studio: motion, light, texture, sound, visuals', () => window.fxOpen?.()], ['Open in a window: Feed, Tools, Learn…', () => window.fxOpen?.('windows')], ['Install app', installApp], ['Check for updates', () => checkVersion(true)], [document.documentElement.hasAttribute('data-fit') ? 'Screen fit: turn off (page looks too big or small)' : 'Screen fit: fit the page to my phone screen', () => setFit(document.documentElement.hasAttribute('data-fit') ? 'off' : 'force')], ['Switch theme (Dark, Light, Neon)', cycleTheme], ['Keyboard shortcuts', showShortcuts], ['Sign out', () => sb.auth.signOut()]];
+    ['Fine-tune effects: motion, light, texture, sound', () => window.fxOpen?.()], ['Open in a window: Feed, Tools, Learn…', () => window.fxOpen?.('windows')], ['Install app', installApp], ['Check for updates', () => checkVersion(true)], [document.documentElement.hasAttribute('data-fit') ? 'Screen fit: turn off (page looks too big or small)' : 'Screen fit: fit the page to my phone screen', () => setFit(document.documentElement.hasAttribute('data-fit') ? 'off' : 'force')], ['Switch theme (Dark, Light, Neon)', cycleTheme], ['Keyboard shortcuts', showShortcuts], ['Sign out', () => sb.auth.signOut()]];
   if (play) L.unshift(['Run code', () => pgRun()], ['Save project', () => acts.pgsave()], ['Open coding helper', () => { const p = $('#pghelp'); if (p.hidden) acts.pghelp(); }], ['Check my code', () => { const p = $('#pghelp'); if (p.hidden) acts.pghelp(); acts.helpcheck(); }], ['Start or manage live session', () => { const p = $('#pgcollab'); if (p.hidden) acts.pgcollab(); }]);
   if (play) SNIP.forEach(([n, k], i) => L.push(['Snippet: ' + n + ' (' + k.toUpperCase() + ')', () => insertSnippet(i)]));
   return L;
@@ -2150,7 +2150,7 @@ addEventListener('popstate', e => {
 
 // Menu sheet (phones show one ⋯ button instead of three text buttons)
 function openMenu() {
-  const items = [['✨ Style Studio', () => window.fxOpen?.()], ['🪟 Open windows', () => window.fxOpen?.('windows')], ['Notifications', () => openNotifs()], ['Commands and search', () => openCmd()], ['Switch theme', () => acts.theme?.({})], ['Install app', () => installApp()],
+  const items = [['🪟 Open this page in a window', () => window.fxWin?.(({ discover: 'feed', friends: 'friends', communities: 'groups', profile: 'profile' })[view] || 'feed')], ['🎛️ Fine-tune effects', () => window.fxOpen?.()], ['Notifications', () => openNotifs()], ['Commands and search', () => openCmd()], ['Switch theme', () => acts.theme?.({})], ['Install app', () => installApp()],
     ...(ADMIN ? [['Owner dashboard', () => openAdmin()]] : []), ['Blocked people', () => openBlocked()], ['Check for updates (v' + APP_VERSION + ')', () => checkVersion(true)], ['Keyboard shortcuts', () => showShortcuts()], ['Sign out', () => acts.logout?.({})]];
   $('#legalT').textContent = 'Menu';
   const box = $('#legalB'); box.innerHTML = items.map(([n], i) => `<button type="button" class="menuitem" data-mi="${i}">${esc(n)}</button>`).join('');
