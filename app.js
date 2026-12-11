@@ -86,7 +86,7 @@ async function boot() {
   profile = data;
   if (!profile) return renderSetup();
   $('#nav').classList.remove('d-none'); $('#out').classList.remove('d-none'); document.body.classList.add('authed');
-  if (!EMB) { subscribeMessages(); startPresence(); notifInit(); } adminInit();
+  if (!EMB) { subscribeMessages(); startPresence(); notifInit(); } await adminInit(); if (ADMIN && !EMB) maintBanner();
   if (EMB) { const E = { feed: () => go('discover'), friends: () => go('friends'), groups: () => go('communities'), profile: () => go('profile'), play: () => { PG.s = 'ed'; go('play'); }, learn: () => { PG.s = 'learn'; go('play'); }, tools: () => { PG.s = 'tools'; go('play'); }, gallery: () => { PG.s = 'gal'; go('play'); }, mine: () => { PG.s = 'mine'; go('play'); }, notifs: () => { go('discover'); setTimeout(openNotifs, 400); } }; return (E[EMB] || E.feed)(); }
   location.hash.startsWith('#p=') ? openShared(location.hash.slice(3)) : location.hash.startsWith('#u=') ? go('user', location.hash.slice(3)) : location.hash.startsWith('#f=') ? go('post', location.hash.slice(3)) : location.hash.startsWith('#c=') ? joinFromHash() : go('discover');
 }
@@ -173,6 +173,7 @@ function getCoords() {
 
 // ---------- events ----------
 const acts = {
+  ownerin: () => { location.hash = '#bypass'; location.reload(); },
   nav: d => go(d.v),
   logout: () => sb.auth.signOut(),
   chat: d => go('chat', d.id),
@@ -814,7 +815,7 @@ async function adjustAvatar(file) {
 // =====================================================================
 // Round 4 (part 1): scale fixes, thumbnails, code posts, chat paging, code reviews. Needs round4.sql.
 // =====================================================================
-const APP_VERSION = '2026-12-11.2';
+const APP_VERSION = '2026-12-11.3';
 const PAGE = 15;
 let commTab = 'groups', LP = { n: 0, last: null }, chatMore = false;
 const CODE = {};                       // post id -> { lang, code }, used by Run / Fork / Copy
@@ -1648,13 +1649,20 @@ addEventListener('online', () => unbanner('offbanner'));
 if (!navigator.onLine) addEventListener('load', () => banner('You are offline. Saved pages still open; posting and chat wait for the connection.', null, null, 'offbanner'));
 
 // ---------- maintenance mode (switch it in Supabase, see round4.sql) ----------
+async function maintBanner() {   // owner only: a red bar while maintenance is on, with a one-tap Turn off
+  try {
+    const { data } = await sb.from('app_settings').select('value').eq('key', 'maintenance').maybeSingle(); if (!data?.value?.on) return;
+    banner('Maintenance mode is ON. Everyone else sees the “upgrading” page.', 'Turn off', async () => { const { error } = await sb.rpc('admin_maintenance', { _on: false, _msg: data.value.msg || '' }); if (error) return fail(error, 'Could not turn it off. Run round6.sql, or use the SQL line.'); unbanner('banner'); toast('Maintenance is off. Everyone can use the app again.'); }, 'banner');
+  } catch { }
+}
 async function checkMaintenance() {
   if (location.hash.includes('bypass')) return false;          // owner can open the app with #bypass
   try {
     const { data } = await sb.from('app_settings').select('value').eq('key', 'maintenance').maybeSingle();
     if (data?.value?.on) {
+      try { const { data: { session } } = await sb.auth.getSession(); if (session) { const { data: adm } = await sb.rpc('is_admin'); if (adm === true) return false; } } catch { }   // the owner is let in
       $('#nav').classList.add('d-none'); $('#out').classList.add('d-none'); document.body.classList.remove('authed');
-      app.innerHTML = `<div class="cardx text-center py-5 mt-4"><h2>We are upgrading CoderConnect</h2><p class="text-secondary">${esc(data.value.msg || 'Please check back in a few minutes.')}</p><button class="btn btn-primary" data-act="retry">Try again</button></div>`; return true;
+      app.innerHTML = `<div class="cardx text-center py-5 mt-4"><h2>We are upgrading CoderConnect</h2><p class="text-secondary">${esc(data.value.msg || 'Please check back in a few minutes.')}</p><button class="btn btn-primary" data-act="retry">Try again</button> <button class="btn btn-outline-secondary ms-1" data-act="ownerin">I am the owner</button></div>`; return true;
     }
   } catch { }
   return false;
