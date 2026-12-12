@@ -312,6 +312,31 @@ header{flex-wrap:wrap;row-gap:6px}header>div:last-child{margin-left:auto;flex-wr
 :root.sm .fpost .fact{padding-left:14px;padding-right:14px}
 :root[data-fit] .row>.col-6{width:50%}:root[data-fit] .row>.col-12{width:100%}:root[data-fit] .pfcover{height:150px}
 </style>
+<style id="maint">
+.mtpage{min-height:calc(var(--dvh,100vh) - 120px);display:flex;align-items:center;justify-content:center;padding:18px 0}
+.mtcard{width:100%;max-width:520px;text-align:center;padding:34px 24px;border-radius:26px;background:var(--s1);border:1px solid var(--line,rgba(127,127,127,.25));box-shadow:0 30px 60px -30px rgba(0,0,0,.35);animation:mtin .7s cubic-bezier(.2,.7,.1,1) both}
+.mtcard h1{font-family:'Instrument Serif',Georgia,serif;font-weight:400;font-size:clamp(1.9rem,7vw,2.6rem);line-height:1.08;margin:8px 0 12px}
+.mtcard h1 em{color:var(--vio,#1F55A8)}
+.mtmsg{font-size:1.02rem;opacity:.85;margin:0 auto 20px;max-width:38ch}
+.mtlogo{width:76px;height:50px;margin:0 auto 12px;border-radius:50%;border:3px solid #B8862A;position:relative;animation:mtblink 4s infinite}
+.mtlogo:before{content:"";position:absolute;inset:7px 12px;border-radius:50%;border:3px solid #0E7A5F}
+.mtlogo:after{content:"";position:absolute;inset:15px 27px;border-radius:50%;background:#1F55A8}
+.mtbar{height:8px;border-radius:99px;background:rgba(127,127,127,.2);overflow:hidden;margin:0 auto 22px;max-width:320px}
+.mtbar i{display:block;height:100%;width:40%;border-radius:99px;background:linear-gradient(90deg,#B8862A,#E2B85A,#0E7A5F);animation:mtrun 1.8s ease-in-out infinite}
+.mtowner{margin-top:26px;padding-top:18px;border-top:1px dashed rgba(127,127,127,.35);text-align:left}
+.mtadm{border-left:4px solid #0E7A5F}.mtadm.on{border-left-color:#c0392b}
+@keyframes mtin{from{opacity:0;transform:translateY(18px);filter:blur(6px)}}
+@keyframes mtrun{0%{margin-left:-40%}100%{margin-left:100%}}
+@keyframes mtblink{0%,92%,100%{transform:scaleY(1)}96%{transform:scaleY(.1)}}
+@media (prefers-reduced-motion:reduce){.mtcard,.mtbar i,.mtlogo{animation:none}}
+</style>
+<style id="r13">
+.startc{margin-bottom:14px}
+.stbar{height:6px;border-radius:99px;background:rgba(127,127,127,.2);margin:8px 0 10px;overflow:hidden}.stbar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#B8862A,#E2B85A,#0E7A5F);transition:width .6s}
+.stitem{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:transparent;border:0;border-top:1px solid rgba(127,127,127,.18);padding:11px 2px;color:inherit;font-weight:600;min-height:44px}
+.stitem:hover{background:rgba(127,127,127,.07)}.stitem.done{opacity:.55;text-decoration:line-through}
+.stck{flex:none;width:22px;height:22px;border-radius:50%;border:2px solid #B8862A;display:grid;place-items:center;font-size:.8rem;color:#fff}.stitem.done .stck{background:#0E7A5F;border-color:#0E7A5F}
+</style>
 <style id="peacock">
 /* ===== Peacock theme (design reference: PEACOCK cinematic prompt library) ===== */
 :root[data-ui=peacock]{--bg:#E2E8E1;--s1:#F3F0E7;--s2:#E9E7DA;--tx:#10201F;--mut:#4E5E58;--ink2:#2E3D3A;--line:rgba(16,32,31,.14);--gold:#B8862A;--gold2:#E2B85A;--cobalt:#1F55A8;--emerald:#0E7A5F;--panel:#0F1D1C;--panel2:#172A28;
@@ -406,6 +431,14 @@ header{flex-wrap:wrap;row-gap:6px}header>div:last-child{margin-left:auto;flex-wr
 [data-ui=peacock][data-glow] .brand{text-shadow:none}
 [data-ui=peacock][data-glow] nav.bottom button.on{filter:none;color:var(--gold2)}
 [data-ui=peacock][data-glow] :is(.btn-primary,.seg .on){box-shadow:0 12px 28px rgba(126,86,20,.2)}
+/* round 12: readability polish for chat, small buttons, saved state */
+[data-ui=peacock] .bub{background:#E9E7DA;color:var(--tx);border:1px solid rgba(16,32,31,.08)}
+[data-ui=peacock] .bub.me{background:#1F55A8;color:#fff;border-color:transparent}
+[data-ui=peacock] .bub small{opacity:.8}[data-ui=peacock] .bub.me,[data-ui=peacock] .bub.me *{color:#eaf1ff!important}[data-ui=peacock] .bub.me small{opacity:1}
+[data-ui=peacock] .bub .btn,[data-ui=peacock] .bub button{border:0!important;background:transparent!important;box-shadow:none!important;padding:0 6px!important;min-height:0!important;color:inherit!important;opacity:.85;font:600 .7rem/1.2 Manrope,system-ui,sans-serif!important;letter-spacing:0!important;text-transform:none!important;text-decoration:underline}
+[data-ui=peacock] .fact.on{color:#8a6212}
+[data-ui=peacock] .btn-outline-primary{color:#1F55A8;border-color:#1F55A8}
+[data-ui=peacock] .btn-outline-primary:hover{background:#1F55A8;color:#fff}
 </style>
 </head>
 <body>
