@@ -1,6 +1,6 @@
 /* CoderConnect service worker: opens the app when offline and makes repeat visits fast.
    It never touches Supabase requests (data, login, storage), so nothing private is cached here. */
-const CACHE = 'cc-shell-2026-12-11.3';
+const CACHE = 'cc-shell-2026-12-12.1';
 const SHELL = ['./', 'index.html', 'app.js', 'fx.js', 'config.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {
