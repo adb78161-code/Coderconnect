@@ -173,7 +173,6 @@ function getCoords() {
 
 // ---------- events ----------
 const acts = {
-  ownerin: () => { location.hash = '#bypass'; location.reload(); },
   nav: d => go(d.v),
   logout: () => sb.auth.signOut(),
   chat: d => go('chat', d.id),
@@ -815,7 +814,7 @@ async function adjustAvatar(file) {
 // =====================================================================
 // Round 4 (part 1): scale fixes, thumbnails, code posts, chat paging, code reviews. Needs round4.sql.
 // =====================================================================
-const APP_VERSION = '2026-12-11.5';
+const APP_VERSION = '2026-12-12.1';
 const PAGE = 15;
 let commTab = 'groups', LP = { n: 0, last: null }, chatMore = false;
 const CODE = {};                       // post id -> { lang, code }, used by Run / Fork / Copy
@@ -1520,7 +1519,7 @@ function cmdList() {
     ['Notifications', () => openNotifs()], ...(ADMIN ? [['Owner dashboard', () => openAdmin()]] : []), ['Blocked people', () => openBlocked()], ['Coding challenges', () => { PG.s = 'learn'; go('play'); }], ['Daily challenge', () => chStart(CH[dailyIdx()].id)], ['Focus timer', () => { toolTab = 'Focus'; PG.s = 'tools'; go('play'); }], ['Cheat sheet (HTML, CSS, JS)', () => { toolTab = 'Cheats'; PG.s = 'tools'; go('play'); }], ['Saved posts', () => { homeTab = 'feed'; feedMode = 'saved'; go('discover'); }], ['Home feed', () => { homeTab = 'feed'; go('discover'); }], ['Write a post', () => { homeTab = 'feed'; go('discover'); setTimeout(() => $('[name=body]')?.focus(), 500); }],
     ['Find developers', () => { homeTab = 'dev'; go('discover'); }], ['Friends', () => go('friends')], ['Groups', () => { commTab = 'groups'; go('communities'); }], ['Code reviews', () => { commTab = 'reviews'; go('communities'); }],
     ['Playground editor', () => { PG.s = 'ed'; go('play'); }], ['My projects', () => { PG.s = 'mine'; go('play'); }], ['Made in Playground', () => { PG.s = 'gal'; go('play'); }],
-    ['Dev tools: JSON, colours, regex, Base64, JWT, gradient', () => { PG.s = 'tools'; go('play'); }], ['My profile', () => go('profile')], ['Edit profile', () => go('edit')],
+    ...TOOL_CMDS(), ['My profile', () => go('profile')], ['Edit profile', () => go('edit')],
     ['Sound on/off', () => toast(window.fxToggleSound?.() ? 'Sound on' : 'Sound off')], ['Install app', installApp], ['Check for updates', () => checkVersion(true)], [document.documentElement.hasAttribute('data-fit') ? 'Screen fit: turn off (page looks too big or small)' : 'Screen fit: fit the page to my phone screen', () => setFit(document.documentElement.hasAttribute('data-fit') ? 'off' : 'force')], ['Switch theme (Dark, Light, Neon)', cycleTheme], ['Keyboard shortcuts', showShortcuts], ['Sign out', () => sb.auth.signOut()]];
   if (play) L.unshift(['Run code', () => pgRun()], ['Save project', () => acts.pgsave()], ['Open coding helper', () => { const p = $('#pghelp'); if (p.hidden) acts.pghelp(); }], ['Check my code', () => { const p = $('#pghelp'); if (p.hidden) acts.pghelp(); acts.helpcheck(); }], ['Start or manage live session', () => { const p = $('#pgcollab'); if (p.hidden) acts.pgcollab(); }]);
   if (play) SNIP.forEach(([n, k], i) => L.push(['Snippet: ' + n + ' (' + k.toUpperCase() + ')', () => insertSnippet(i)]));
@@ -1655,18 +1654,44 @@ async function maintBanner() {   // owner only: a red bar while maintenance is o
     banner('Maintenance mode is ON. Everyone else sees the “upgrading” page.', 'Turn off', async () => { const { error } = await sb.rpc('admin_maintenance', { _on: false, _msg: data.value.msg || '' }); if (error) return fail(error, 'Could not turn it off. Run round6.sql, or use the SQL line.'); unbanner('banner'); toast('Maintenance is off. Everyone can use the app again.'); }, 'banner');
   } catch { }
 }
+let mtTimer = 0;
 async function checkMaintenance() {
-  if (location.hash.includes('bypass')) return false;          // owner can open the app with #bypass
   try {
     const { data } = await sb.from('app_settings').select('value').eq('key', 'maintenance').maybeSingle();
-    if (data?.value?.on) {
-      try { const { data: { session } } = await sb.auth.getSession(); if (session) { const { data: adm } = await sb.rpc('is_admin'); if (adm === true) return false; } } catch { }   // the owner is let in
-      $('#nav').classList.add('d-none'); $('#out').classList.add('d-none'); document.body.classList.remove('authed');
-      app.innerHTML = `<div class="cardx text-center py-5 mt-4"><h2>We are upgrading CoderConnect</h2><p class="text-secondary">${esc(data.value.msg || 'Please check back in a few minutes.')}</p><button class="btn btn-primary" data-act="retry">Try again</button> <button class="btn btn-outline-secondary ms-1" data-act="ownerin">I am the owner</button></div>`; return true;
-    }
+    if (!data?.value?.on) return false;
+    try { const { data: { session } } = await sb.auth.getSession(); if (session) { const { data: adm } = await sb.rpc('is_admin'); if (adm === true) return false; } } catch { }   // only a signed-in owner gets past
+    maintPage(data.value.msg || '');
+    return true;
   } catch { }
   return false;
 }
+function maintPage(msg) {
+  $('#nav').classList.add('d-none'); $('#out').classList.add('d-none'); document.body.classList.remove('authed');
+  const owner = /#owner/i.test(location.hash);     // the owner sign-in only appears if you open the app address with #owner at the end
+  app.innerHTML = `<div class="mtpage"><div class="mtcard"><div class="mtlogo" aria-hidden="true"></div><div class="sec">Scheduled upgrade</div>
+    <h1>We are making CoderConnect <em>better</em></h1><p class="mtmsg">${esc(msg || 'We will be back in a few minutes. Your posts, chats and projects are safe.')}</p>
+    <div class="mtbar" aria-hidden="true"><i></i></div>
+    <div class="mtact"><button class="btn btn-primary" data-act="retry">Check again</button></div>
+    <div class="small fmut mt-2" id="mtnote">We check automatically every 20 seconds.</div>
+    ${owner ? `<div class="mtowner"><div class="sec">Owner sign in</div><input id="mo_e" class="form-control mb-2" type="email" placeholder="Owner email" autocomplete="username"><input id="mo_p" class="form-control mb-2" type="password" placeholder="Password" autocomplete="current-password"><button class="btn btn-outline-secondary w-100" data-act="ownerlogin">Sign in as owner</button><div id="mo_x" class="small mt-2" role="alert"></div></div>` : ''}
+  </div></div>`;
+  clearInterval(mtTimer);
+  mtTimer = setInterval(async () => { try { const { data } = await sb.from('app_settings').select('value').eq('key', 'maintenance').maybeSingle(); if (!data?.value?.on) { clearInterval(mtTimer); location.hash = ''; location.reload(); } } catch { } }, 20000);
+}
+Object.assign(acts, {
+  mtpre: d => { const i = $('#mtmsg'); if (i) i.value = d.t; },
+  ownerlogin: async () => {
+    const x = $('#mo_x'), say = (t, bad) => { x.textContent = t; x.className = 'small mt-2 ' + (bad ? 'text-danger' : 'text-success'); };
+    const e = $('#mo_e').value.trim(), p = $('#mo_p').value; if (!e || !p) return say('Enter your email and password.', true);
+    say('Checking…');
+    try {
+      const { error } = await sb.auth.signInWithPassword({ email: e, password: p }); if (error) return say('That email or password is not correct.', true);
+      const { data: adm } = await sb.rpc('is_admin');
+      if (adm !== true) { await sb.auth.signOut(); return say('This door is for the owner only.', true); }
+      location.hash = ''; location.reload();
+    } catch { say('Could not check. Try again.', true); }
+  }
+});
 
 // ---------- error log (your own free table, no third-party service) ----------
 let errCount = 0;
@@ -2052,8 +2077,8 @@ async function openAdmin() {
   <h3 class="h6">Reports</h3>${(r.data || []).length ? r.data.map(x => `<div class="cardx"><div class="small fmut">${esc(x.kind)} reported by ${esc(x.reporter_name || 'someone')} · ${dt(x.created_at)}</div><div><b>${esc(x.target_name || 'Unknown')}</b>${x.hidden ? ' <span class="chip">hidden</span>' : ''}</div>${x.preview ? `<div class="small mb-1">${esc(x.preview)}</div>` : ''}<div class="d-flex flex-wrap gap-1">
     ${x.kind === 'post' && !x.hidden ? `<button class="btn btn-sm btn-outline-danger" data-act="adm" data-id="${x.id}" data-a="hide">Hide post</button>` : ''}<button class="btn btn-sm btn-outline-warning" data-act="adm" data-id="${x.id}" data-a="mute1d">Mute 1 day</button><button class="btn btn-sm btn-outline-warning" data-act="adm" data-id="${x.id}" data-a="mute7d">Mute 7 days</button><button class="btn btn-sm btn-outline-secondary" data-act="adm" data-id="${x.id}" data-a="dismiss">Dismiss</button>${x.target ? `<button class="btn btn-sm btn-outline-primary" data-act="user" data-id="${x.target}" data-close="1">Profile</button>` : ''}</div></div>`).join('') : '<div class="empty">No open reports.</div>'}
   <h3 class="h6 mt-3">Muted people</h3>${(m.data || []).length ? m.data.map(x => `<div class="nitem"><div><b>${esc(x.name || 'Developer')}</b><div class="small fmut">until ${dt(x.muted_until)}</div></div><button class="btn btn-sm btn-outline-primary" data-act="admunmute" data-id="${x.user_id}">Unmute</button></div>`).join('') : '<div class="small fmut">Nobody is muted.</div>'}
-  <h3 class="h6 mt-3">Maintenance mode</h3><div class="small fmut mb-1">Right now: ${mt.on ? 'ON' : 'off'}. When on, everyone sees your message instead of the app.</div>
-  <input id="mtmsg" class="form-control mb-2" maxlength="200" placeholder="Message, e.g. Back at 6 PM" value="${esc(mt.msg || '')}"><button class="btn btn-sm ${mt.on ? 'btn-success' : 'btn-outline-danger'}" data-act="admmaint" data-on="${mt.on ? 0 : 1}">${mt.on ? 'Turn maintenance off' : 'Turn maintenance on'}</button>
+  <h3 class="h6 mt-3">Maintenance mode</h3><div class="cardx mtadm ${mt.on ? 'on' : ''}"><div class="d-flex align-items-center justify-content-between gap-2"><div><b>${mt.on ? 'Maintenance is ON' : 'App is open for everyone'}</b><div class="small fmut">${mt.on ? 'Everyone except you sees the upgrade page.' : 'Turn on to show everyone else the upgrade page. You keep full access.'}</div></div><button class="btn ${mt.on ? 'btn-success' : 'btn-primary'}" data-act="admmaint" data-on="${mt.on ? 0 : 1}">${mt.on ? 'Turn off' : 'Turn on'}</button></div>
+  <input id="mtmsg" class="form-control mt-2" maxlength="200" placeholder="Message shown to people" value="${esc(mt.msg || '')}"><div class="d-flex flex-wrap gap-1 mt-2">${['Back in 15 minutes', 'Back in about an hour', 'Back tonight', 'Back tomorrow'].map(t => `<button type="button" class="chip" data-act="mtpre" data-t="${t}">${t}</button>`).join('')}</div></div>
   <div class="small text-secondary mt-3">Reports include the reported text, so only you can see them. Muting stops a person posting, commenting and messaging until the time ends.</div>`;
 }
 
@@ -2158,7 +2183,7 @@ addEventListener('popstate', e => {
 
 // Menu sheet (phones show one ⋯ button instead of three text buttons)
 function openMenu() {
-  const items = [[window.fxSoundOn?.() ? '🔊 Sound: on (tap to mute)' : '🔇 Sound: off (tap to turn on)', () => toast(window.fxToggleSound?.() ? 'Sound on' : 'Sound off')], ['Notifications', () => openNotifs()], ['Commands and search', () => openCmd()], ['Switch theme', () => acts.theme?.({})], ['Install app', () => installApp()],
+  const items = [[window.fxSoundOn?.() ? '🔊 Sound: on (tap to mute)' : '🔇 Sound: off (tap to turn on)', () => toast(window.fxToggleSound?.() ? 'Sound on' : 'Sound off')], ['Notifications', () => openNotifs()], ['Commands and search', () => openCmd()], ['Developer tools', () => { PG.s = 'tools'; go('play'); }], ['Switch theme', () => acts.theme?.({})], ['Install app', () => installApp()],
     ...(ADMIN ? [['Owner dashboard', () => openAdmin()]] : []), ['Blocked people', () => openBlocked()], ['Check for updates (v' + APP_VERSION + ')', () => checkVersion(true)], ['Keyboard shortcuts', () => showShortcuts()], ['Sign out', () => acts.logout?.({})]];
   $('#legalT').textContent = 'Menu';
   const box = $('#legalB'); box.innerHTML = items.map(([n], i) => `<button type="button" class="menuitem" data-mi="${i}">${esc(n)}</button>`).join('');
@@ -2172,5 +2197,129 @@ acts.menu = openMenu; acts.update = () => checkVersion(true);
   const bar = document.createElement('div'); bar.id = 'offbar'; bar.setAttribute('role', 'status'); bar.hidden = true; bar.textContent = 'You are offline. Changes will not save until you reconnect.'; document.body.append(bar);
   const up = () => { bar.hidden = navigator.onLine; }; addEventListener('online', up); addEventListener('offline', up); up();
 })();
+
+// =====================================================================
+// Round 13: seven new tools, saved-while-offline messages, "Start here" guide, shortcuts
+// =====================================================================
+TOOLS.splice(6, 0, 'Contrast', 'Hash', 'Make', 'Time', 'Text', 'URL', 'Shadow');
+const lum = h => { const [r, g, b] = hex2rgb(h).map(v => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }); return .2126 * r + .7152 * g + .0722 * b; };
+const cRatio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
+const hexOk = h => /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test((h || '').trim());
+const rnd = n => { const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] % n; };
+const LOREM = 'lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore et dolore magna aliqua enim ad minim veniam quis nostrud exercitation ullamco laboris nisi aliquip ex ea commodo consequat'.split(' ');
+const outBox = (id, v, label) => `<div class="mb-2"><div class="small text-secondary">${label}</div><button type="button" class="cheat" data-act="tcopy" data-v="${esc(v)}"><code>${esc(v)}</code></button></div>`;
+const _extraTool = extraTool;
+extraTool = function (t) {
+  if (t === 'Contrast') return `<div class="row g-2 mb-2"><div class="col-6"><label class="small">Text colour<input type="color" id="k_a" data-tin class="form-control form-control-color w-100" value="#10201f"></label></div><div class="col-6"><label class="small">Background<input type="color" id="k_b" data-tin class="form-control form-control-color w-100" value="#f3f0e7"></label></div></div><div id="t_out"></div>`;
+  if (t === 'Hash') return `<div class="small text-secondary mb-2">Fingerprints of any text (SHA). Nothing leaves your device.</div>${TA('h_in', 4, 'Type or paste text')}<div id="t_out" class="mt-2"></div>`;
+  if (t === 'Make') return `<div class="d-flex gap-1 flex-wrap mb-2"><button class="btn btn-sm btn-primary" data-act="tmake" data-m="uuid">New UUID</button><button class="btn btn-sm btn-outline-primary" data-act="tmake" data-m="pass">Strong password</button><button class="btn btn-sm btn-outline-primary" data-act="tmake" data-m="lorem">Sample text</button><button class="btn btn-sm btn-outline-primary" data-act="tmake" data-m="color">Random colour</button></div><label class="small d-block mb-2">Length <input type="range" id="m_len" min="8" max="64" value="20" class="form-range d-inline-block align-middle" style="width:60%"> <span id="m_lv">20</span></label><div id="t_out"><span class="text-secondary">Pick one above.</span></div>`;
+  if (t === 'Time') return `<div class="d-flex gap-2 mb-2"><input id="tm_in" data-tin class="form-control" placeholder="Unix time or a date, e.g. 1760000000 or 2026-12-25 10:00" spellcheck="false"><button class="btn btn-outline-primary" data-act="tnow">Now</button></div><div id="t_out"></div>`;
+  if (t === 'Text') return `${TA('x_in', 7, 'Paste or type text')}<div class="d-flex gap-1 flex-wrap my-2">${[['upper', 'UPPER'], ['lower', 'lower'], ['title', 'Title Case'], ['slug', 'url-slug'], ['camel', 'camelCase'], ['snake', 'snake_case'], ['sort', 'Sort lines'], ['uniq', 'Remove duplicates'], ['rev', 'Reverse lines'], ['trim', 'Trim spaces']].map(([m, n]) => `<button class="btn btn-sm btn-outline-primary" data-act="ttext" data-m="${m}">${n}</button>`).join('')}<button class="btn btn-sm btn-primary" data-act="tcopy" data-from="x_in">Copy</button></div><div id="t_out"></div>`;
+  if (t === 'URL') return `${TA('u_in', 3, 'https://example.com/path?name=Ada%20L&lang=js')}<div class="d-flex gap-1 flex-wrap my-2"><button class="btn btn-sm btn-primary" data-act="turl" data-m="enc">Encode</button><button class="btn btn-sm btn-outline-primary" data-act="turl" data-m="dec">Decode</button></div><div id="t_out"></div>`;
+  if (t === 'Shadow') return `<div class="row g-2 mb-2">${[['s_x', 'Across', -50, 50, 6], ['s_y', 'Down', -50, 50, 10], ['s_b', 'Blur', 0, 100, 24], ['s_s', 'Spread', -30, 30, 0], ['s_o', 'Strength %', 0, 100, 30]].map(([i, n, a, b, v]) => `<div class="col-6"><label class="small">${n}<input type="range" id="${i}" data-tin min="${a}" max="${b}" value="${v}" class="form-range"></label></div>`).join('')}<div class="col-6"><label class="small">Colour<input type="color" id="s_c" data-tin class="form-control form-control-color w-100" value="#000000"></label></div></div><div id="s_prev" style="height:110px;border-radius:14px;background:var(--s1);margin:14px 0"></div><div id="t_out"></div>`;
+  return _extraTool(t);
+};
+const _toolUpdate = toolUpdate;
+toolUpdate = function () {
+  const g = id => document.getElementById(id), t = toolTab;
+  if (t === 'Contrast') {
+    const a = g('k_a')?.value, b = g('k_b')?.value; if (!a) return; const r = cRatio(a, b), p = x => r >= x ? '<span class="ok">Pass</span>' : '<span class="bad">Fail</span>';
+    return toolOut('t_out', `<div class="rxres mb-2" style="background:${b};color:${a};font-size:1.1rem">Sample text: <b>The quick brown fox</b> <span style="font-size:1.6rem">Large text</span></div><div class="mb-1"><b>${r.toFixed(2)} : 1</b></div><div class="small">Normal text, AA (4.5): ${p(4.5)} · AAA (7): ${p(7)}</div><div class="small">Large text, AA (3): ${p(3)} · AAA (4.5): ${p(4.5)}</div><div class="small text-secondary mt-1">Aim for AA or better so everyone can read it.</div>`);
+  }
+  if (t === 'Hash') {
+    const v = g('h_in')?.value ?? ''; if (!v) return toolOut('t_out', '<span class="text-secondary">Waiting for text…</span>');
+    const my = v; Promise.all(['SHA-1', 'SHA-256', 'SHA-384', 'SHA-512'].map(async n => [n, [...new Uint8Array(await crypto.subtle.digest(n, new TextEncoder().encode(v)))].map(x => x.toString(16).padStart(2, '0')).join('')])).then(R => { if (g('h_in')?.value === my) toolOut('t_out', R.map(([n, h]) => outBox('', h, n)).join('') + '<div class="small text-secondary">Tap a result to copy. Hashes are not encryption and should not be used alone to store passwords.</div>'); }).catch(() => toolOut('t_out', '<span class="bad">Your browser cannot make hashes here.</span>'));
+    return;
+  }
+  if (t === 'Time') {
+    const v = (g('tm_in')?.value || '').trim(); if (!v) return toolOut('t_out', '<span class="text-secondary">Type a Unix time or a date, or tap Now.</span>');
+    let d = /^-?\d+(\.\d+)?$/.test(v) ? new Date(Math.abs(+v) < 1e11 ? +v * 1000 : +v) : new Date(v); if (isNaN(d)) return toolOut('t_out', '<span class="bad">Could not read that date.</span>');
+    const df = Math.round((d - Date.now()) / 1000), ab = Math.abs(df), rel = ab < 60 ? 'just now' : ab < 3600 ? Math.round(ab / 60) + ' minutes' : ab < 86400 ? Math.round(ab / 3600) + ' hours' : Math.round(ab / 86400) + ' days';
+    return toolOut('t_out', outBox('', String(Math.floor(d / 1000)), 'Unix seconds') + outBox('', String(+d), 'Unix milliseconds') + outBox('', d.toISOString(), 'ISO (UTC)') + outBox('', d.toLocaleString(), 'Your local time') + `<div class="small text-secondary">${df === 0 ? 'Right now' : (df > 0 ? 'In ' : '') + rel + (df < 0 ? ' ago' : '')}</div>`);
+  }
+  if (t === 'Text') {
+    const v = g('x_in')?.value ?? ''; const w = (v.match(/\S+/g) || []).length;
+    return toolOut('t_out', `<div class="small"><b>${v.length}</b> characters · <b>${w}</b> words · <b>${v ? v.split('\n').length : 0}</b> lines · about <b>${Math.max(w ? 1 : 0, Math.round(w / 200))}</b> min to read</div>`);
+  }
+  if (t === 'URL') {
+    const v = (g('u_in')?.value || '').trim(); if (!v) return toolOut('t_out', '<span class="text-secondary">Paste a link to take it apart.</span>');
+    try { const u = new URL(v); return toolOut('t_out', `<div class="small">${[['Protocol', u.protocol], ['Host', u.host], ['Path', u.pathname], ['Hash', u.hash]].filter(x => x[1]).map(([k, x]) => `<div><span class="text-secondary">${k}</span> <code>${esc(x)}</code></div>`).join('')}${[...u.searchParams].map(([k, x]) => `<div><span class="text-secondary">?${esc(k)}</span> <code>${esc(x)}</code></div>`).join('')}</div>`); } catch { return toolOut('t_out', '<span class="text-secondary">Not a full link. You can still Encode or Decode it.</span>'); }
+  }
+  if (t === 'Shadow') {
+    const f = i => g(i)?.value; if (!g('s_x')) return; const [r, gg, b] = hex2rgb(f('s_c')), css = `box-shadow: ${f('s_x')}px ${f('s_y')}px ${f('s_b')}px ${f('s_s')}px rgba(${r}, ${gg}, ${b}, ${(f('s_o') / 100).toFixed(2)});`;
+    g('s_prev').style.cssText = 'height:110px;border-radius:14px;background:var(--s1);margin:14px 0;' + css;
+    return toolOut('t_out', `<code>${esc(css)}</code> <button class="btn btn-sm btn-outline-secondary ms-1" data-act="tcopy" data-v="${esc(css)}">Copy</button>`);
+  }
+  return _toolUpdate();
+};
+const caseWords = v => v.replace(/([a-z])([A-Z])/g, '$1 $2').split(/[^A-Za-z0-9]+/).filter(Boolean);
+Object.assign(acts, {
+  tmake: d => {
+    const o = $('#t_out'); let v = '';
+    if (d.m === 'uuid') v = crypto.randomUUID ? crypto.randomUUID() : '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, c => (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16));
+    else if (d.m === 'pass') { const n = +($('#m_len')?.value || 20), set = 'abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789!@#$%^&*-_'; v = Array.from({ length: n }, () => set[rnd(set.length)]).join(''); }
+    else if (d.m === 'lorem') { const n = Math.max(1, Math.round(+($('#m_len')?.value || 20) / 8)); v = Array.from({ length: n }, () => { const k = 7 + rnd(8), s = Array.from({ length: k }, () => LOREM[rnd(LOREM.length)]).join(' '); return s[0].toUpperCase() + s.slice(1) + '.'; }).join(' '); }
+    else v = '#' + Array.from({ length: 3 }, () => rnd(256).toString(16).padStart(2, '0')).join('');
+    o.innerHTML = outBox('', v, d.m === 'pass' ? 'Strong password (made on your device, tap to copy)' : 'Tap to copy') + (d.m === 'color' ? `<div class="rxres" style="background:${v};height:60px"></div>` : '');
+  },
+  tnow: () => { const i = $('#tm_in'); if (i) { i.value = String(Math.floor(Date.now() / 1000)); toolUpdate(); } },
+  ttext: d => {
+    const e = $('#x_in'); if (!e) return; const v = e.value, W = caseWords(v);
+    const m = { upper: () => v.toUpperCase(), lower: () => v.toLowerCase(), title: () => v.toLowerCase().replace(/(^|\s)\S/g, x => x.toUpperCase()), slug: () => v.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, ''), camel: () => W.map((x, i) => i ? x[0].toUpperCase() + x.slice(1).toLowerCase() : x.toLowerCase()).join(''), snake: () => W.map(x => x.toLowerCase()).join('_'), sort: () => v.split('\n').sort((a, b) => a.localeCompare(b)).join('\n'), uniq: () => [...new Set(v.split('\n'))].join('\n'), rev: () => v.split('\n').reverse().join('\n'), trim: () => v.split('\n').map(x => x.trim().replace(/\s+/g, ' ')).join('\n') }[d.m];
+    if (m) { e.value = m(); toolUpdate(); }
+  },
+  turl: d => { const e = $('#u_in'); if (!e) return; try { e.value = d.m === 'enc' ? encodeURIComponent(e.value) : decodeURIComponent(e.value.replace(/\+/g, ' ')); } catch { toast('That text cannot be decoded'); } toolUpdate(); }
+});
+document.addEventListener('input', e => { if (e.target.id === 'm_len') { const v = $('#m_lv'); if (v) v.textContent = e.target.value; } });
+
+// ---- messages written offline (or on a bad connection) are kept and sent later
+const OBK = 'cc_outbox';
+const obGet = () => { try { return JSON.parse(localStorage.getItem(OBK) || '[]'); } catch { return []; } };
+const obSet = a => { try { localStorage.setItem(OBK, JSON.stringify(a.slice(-30))); } catch { } };
+const netErr = e => !navigator.onLine || /failed to fetch|networkerror|load failed|network request/i.test(e?.message || String(e || ''));
+forms.send = async f => {
+  const body = f.body.value.trim(); if (!body) return;
+  const keep = () => { obSet([...obGet(), { u: me.id, to: openChat, body, t: Date.now() }]); f.reset(); toast('Saved on your phone. It sends when you are back online.'); };
+  if (!navigator.onLine) return keep();
+  const { data, error } = await sb.from('messages').insert({ sender: me.id, recipient: openChat, body }).select().single();
+  if (error) return netErr(error) ? keep() : fail(error, 'Message not sent');
+  f.reset(); pushBubble(data);
+};
+let obBusy = false;
+async function obFlush() {
+  if (obBusy || !me || !navigator.onLine) return; const all = obGet(), mine = all.filter(x => x.u === me.id); if (!mine.length) return; obBusy = true;
+  let sent = 0, left = all.filter(x => x.u !== me.id);
+  for (let i = 0; i < mine.length; i++) {
+    const x = mine[i]; const { error } = await sb.from('messages').insert({ sender: me.id, recipient: x.to, body: x.body });
+    if (error && netErr(error)) { left = left.concat(mine.slice(i)); break; } if (!error) sent++;
+  }
+  obSet(left); obBusy = false; if (sent) toast(sent === 1 ? 'Your saved message was sent' : sent + ' saved messages were sent');
+}
+addEventListener('online', () => setTimeout(obFlush, 1200)); setInterval(obFlush, 60000); setTimeout(obFlush, 6000);
+let netTold = 0;
+addEventListener('unhandledrejection', e => { if (netErr(e.reason) && Date.now() - netTold > 15000) { netTold = Date.now(); toast('Connection problem. Check your internet and try again.'); } });
+
+// ---- "Start here" guide on Home for new people
+const STK = 'cc_start', stGet = () => { try { return JSON.parse(localStorage.getItem(STK) || '{}'); } catch { return {}; } };
+const stMark = k => { const s = stGet(); if (s[k]) return; s[k] = 1; try { localStorage.setItem(STK, JSON.stringify(s)); } catch { } };
+const ST_ITEMS = [['profile', 'Make your profile yours', () => go('edit')], ['friend', 'Find a friend', () => go('friends')], ['post', 'Share your first post', () => { stGo = 'post'; go('discover'); setTimeout(() => $('#home textarea, #home [name=body]')?.focus(), 500); }], ['play', 'Build something in the Playground', () => { PG.s = 'ed'; go('play'); }], ['tool', 'Try a developer tool', () => { PG.s = 'tools'; go('play'); }]];
+let stGo = '';
+new MutationObserver(() => { const v = document.documentElement.dataset.view; if (v === 'edit') stMark('profile'); if (v === 'friends') stMark('friend'); if (v === 'play') stMark('play'); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-view'] });
+document.addEventListener('submit', e => { if (e.target.closest?.('[data-form=newpost]')) stMark('post'); }, true);
+const _pgTools = pgTools; pgTools = function () { stMark('tool'); return _pgTools(); };
+const _vFeedStart = vFeed;
+vFeed = async function () {
+  const r = await _vFeedStart.apply(this, arguments);
+  try {
+    const s = stGet(); if (s.hide || $('#startc')) return r; const done = ST_ITEMS.filter(x => s[x[0]]).length; if (done >= ST_ITEMS.length) return r;
+    const box = document.createElement('section'); box.id = 'startc'; box.className = 'cardx startc';
+    box.innerHTML = `<div class="d-flex justify-content-between align-items-start gap-2"><div><div class="sec">Start here</div><b>${done} of ${ST_ITEMS.length} done</b></div><button class="btn btn-sm btn-link text-reset" data-act="starthide" aria-label="Hide the guide">Hide</button></div><div class="stbar"><i style="width:${done / ST_ITEMS.length * 100}%"></i></div>${ST_ITEMS.map(([k, n], i) => `<button type="button" class="stitem ${s[k] ? 'done' : ''}" data-act="startgo" data-i="${i}"><span class="stck">${s[k] ? '✓' : ''}</span>${n}</button>`).join('')}`;
+    const h = $('#home'), anchor = h?.querySelector('.pkhero'); if (anchor) anchor.after(box); else h?.prepend(box);
+  } catch { }
+  return r;
+};
+Object.assign(acts, { starthide: () => { stMark('hide'); $('#startc')?.remove(); }, startgo: d => ST_ITEMS[+d.i]?.[2]() });
+// shortcuts in the menu and the command palette
+const TOOL_CMDS = () => [['Developer tools (all)', () => { PG.s = 'tools'; go('play'); }], ...['Contrast', 'Hash', 'Make', 'Time', 'Text', 'URL', 'Shadow'].map(t => ['Tool: ' + ({ Contrast: 'colour contrast checker', Hash: 'hash text (SHA)', Make: 'password / UUID / sample text', Time: 'Unix time converter', Text: 'text cleaner and counter', URL: 'link encoder and reader', Shadow: 'box-shadow maker' })[t], () => { toolTab = t; PG.s = 'tools'; go('play'); }])];
 
 boot();
