@@ -133,8 +133,8 @@ async function vCommunities() {
     <input class="form-control my-2" name="name" placeholder="Name (e.g. Rust beginners)" minlength="3" maxlength="40" required>
     <input class="form-control mb-2" name="description" placeholder="What is it about?" maxlength="140">
     <button class="btn btn-primary btn-sm">Create community</button></form>
-    ${cs.map(c => `<div class="cardx d-flex justify-content-between align-items-center gap-2"><div><b>${esc(c.name)}</b>${c.created_by === me.id ? ' <span class="badge text-bg-warning">Admin</span>' : ''}
-      <div class="small text-secondary">${esc(c.description)} · ${count(c.id)} members</div></div><div class="d-flex gap-1">
+    ${cs.map(c => `<div class="cardx irow d-flex justify-content-between align-items-center gap-2"><div class="d-flex align-items-center gap-2"><div class="av gav" style="--h:${hue(c.name || '')}">${esc((c.name || '?')[0].toUpperCase())}</div><div><b>${esc(c.name)}</b>${c.created_by === me.id ? ' <span class="badge text-bg-warning">Admin</span>' : ''}
+      <div class="small text-secondary">${esc(c.description)} · ${count(c.id)} members</div></div></div><div class="d-flex gap-1">
       ${mine.has(c.id) ? `<button class="btn btn-sm btn-primary" data-act="opencomm" data-id="${c.id}">Open</button>` : `<button class="btn btn-sm btn-outline-primary" data-act="join" data-id="${c.id}">Join</button>`}
       ${c.created_by === me.id ? `<button class="btn btn-sm btn-outline-danger" data-act="delcomm" data-id="${c.id}">Delete</button>` : ''}</div></div>`).join('') || '<p class="text-secondary">No communities yet. Start the first one above.</p>'}`;
 }
@@ -382,8 +382,8 @@ PG.auto = lsGet('cc_pg_auto', true) !== false;
 function pgEditor() {
   const b = PG.b, rng = (k, l, mn, mx) => `<label class="small">${l}<input type="range" class="form-range" data-b="${k}" min="${mn}" max="${mx}" value="${b[k]}"></label>`, col = (k, l) => `<label class="small d-block">${l}<input type="color" class="form-control form-control-color w-100" data-b="${k}" value="${b[k]}"></label>`, chk = (k, l) => `<label class="small me-3"><input type="checkbox" class="form-check-input" data-b="${k}" ${b[k] ? 'checked' : ''}> ${l}</label>`;
   $('#pgbody').innerHTML = `<div class="d-flex gap-2 mb-2"><input class="form-control" data-pgtitle value="${esc(PG.title)}" maxlength="60" aria-label="Project name"><select class="form-select w-auto" data-pgtpl aria-label="Template">${[['Tiny starters', Object.keys(TINY)], ['Bigger builds', Object.keys(TPL).filter(k => !(k in TINY))]].map(([g, a]) => `<optgroup label="${g}">${a.map(k => `<option ${k === PG.tpl ? 'selected' : ''}>${k}</option>`).join('')}</optgroup>`).join('')}</select></div>
-  <div class="pgprim"><button class="btn btn-primary" data-act="pgrun">▶ Run</button><button class="btn btn-primary" data-act="pgsave">Save</button><button class="btn btn-outline-primary" data-act="pgpublish">Publish</button></div><div class="d-flex gap-1 flex-wrap mb-2 tbar"><button class="btn btn-sm btn-outline-secondary" data-act="pgreset">Reset</button><button class="btn btn-sm btn-outline-secondary" data-act="pgclear">Clear</button><button class="btn btn-sm btn-outline-secondary" data-act="pgfs">Fullscreen</button>
-  <select class="form-select form-select-sm w-auto" data-pgexp aria-label="Export"><option value="">Download…</option><option value="html">HTML file</option><option value="css">CSS file</option><option value="js">JS file</option><option value="zip">ZIP (all 3)</option></select><button class="btn btn-sm btn-outline-secondary" data-act="pgbuild">Visual builder</button><button class="btn btn-sm btn-outline-secondary" data-act="pghelp">Helper</button><button class="btn btn-sm btn-outline-secondary" data-act="pgcollab">Collaborate</button><button class="btn btn-sm btn-outline-secondary" data-act="pghist">History</button><button class="btn btn-sm btn-outline-secondary" data-act="pgtidy">Tidy</button><span class="chip align-self-center" id="streak"></span></div>
+  <div class="pgprim"><button class="btn btn-primary" data-act="pgrun">▶ Run</button><button class="btn btn-primary" data-act="pgsave">Save</button><button class="btn btn-outline-primary" data-act="pgpublish">Publish</button></div><div class="d-flex gap-1 flex-wrap mb-2 tbar tbar1 align-items-center"><button class="btn btn-sm btn-outline-secondary" data-act="pgfs">Fullscreen</button><button class="btn btn-sm btn-outline-secondary" data-act="pgcollab">Collaborate</button><button class="btn btn-sm btn-outline-secondary" data-act="pghist">History</button><details class="pgmore"><summary class="btn btn-sm btn-outline-secondary">More ▾</summary><div class="pgmorebox"><button class="btn btn-sm btn-outline-secondary" data-act="pgreset">Reset</button><button class="btn btn-sm btn-outline-secondary" data-act="pgclear">Clear</button><button class="btn btn-sm btn-outline-secondary" data-act="pgtidy">Tidy</button><button class="btn btn-sm btn-outline-secondary" data-act="pgbuild">Visual builder</button><button class="btn btn-sm btn-outline-secondary" data-act="pghelp">Helper</button>
+  <select class="form-select form-select-sm w-auto" data-pgexp aria-label="Export"><option value="">Download…</option><option value="html">HTML file</option><option value="css">CSS file</option><option value="js">JS file</option><option value="zip">ZIP (all 3)</option></select></div></details><span class="chip align-self-center" id="streak"></span></div>
   <div id="chbar"></div><div id="pghist" class="cardx mb-2" hidden></div><div id="pghelp" class="cardx" hidden></div><div id="pgcollab" class="cardx" hidden></div>
   <div id="pgbuilder" class="cardx" hidden><div class="small text-secondary mb-2">Moving a control rewrites the HTML and CSS below. Your edits in the code editor are kept until you move a control again.</div><div class="row g-2"><div class="col-6 col-md-3">${col('wall', 'Walls')}</div><div class="col-6 col-md-3">${col('rc', 'Roof')}</div><div class="col-6 col-md-3">${col('bg', 'Background')}</div>
   <div class="col-6 col-md-3"><label class="small">Roof<select class="form-select form-select-sm" data-b="roof">${['gable', 'hip', 'flat', 'none'].map(r => `<option ${b.roof === r ? 'selected' : ''}>${r}</option>`).join('')}</select></label></div>
@@ -549,15 +549,15 @@ async function pfPage(p, own) {
     : `<button class="pill pri" ${fr ? `data-act="pfunfriend" data-fid="${fr.id}"` : 'data-act="pfadd"'} data-id="${id}">${frOk ? 'Friends · Remove' : fr ? 'Pending · Cancel' : 'Add friend'}</button><button class="pill" data-act="pfmsg" data-id="${id}" data-ok="${frOk ? 1 : 0}">Message</button>${soc.github && httpOk(soc.github) ? `<a class="pill" href="${esc(soc.github)}" target="_blank" rel="noopener noreferrer">GitHub profile</a>` : ''}<button class="pill" data-act="pfshare" data-id="${id}">Share</button><button class="pill" data-act="pfurl" data-id="${id}">Copy URL</button>`;
   const sk = p.skills || [], pj = p.projects || [];
   app.innerHTML = `<div class="pf"><section class="pfc"><div class="pfcover">${imgOk(p.cover_url) ? `<img src="${esc(p.cover_url)}" alt="" onerror="this.remove()">` : ''}<div class="pfact">${own ? `<button class="pill ico" data-act="pfshare" data-id="${id}" aria-label="Share profile">⇪</button>` : `<button class="pill ${fol ? 'on' : ''}" data-act="follow" data-id="${id}" data-on="${fol ? 1 : 0}">${fol ? 'Following' : 'Follow +'}</button>`}</div></div>
-  <div class="pfhead"><div class="ring" style="--t:${sc}" data-bs-toggle="tooltip" data-bs-title="Experience score ${sc}%. Based on profile completeness, skills, projects and links." tabindex="0">${avatar(name, p.avatar_url).replace('class="av"', 'class="av pfav"')}<span class="score">${sc}%</span></div>
+  <div class="pfhead pfig"><div class="pfrow"><div class="ring" style="--t:${sc}" data-bs-toggle="tooltip" data-bs-title="Experience score ${sc}%. Based on profile completeness, skills, projects and links." tabindex="0">${avatar(name, p.avatar_url).replace('class="av"', 'class="av pfav"')}<span class="score">${sc}%</span></div>
+  <div class="pfstats"><div><b>${kfmt(st.posts)}</b><span>Posts</span></div><div role="button" tabindex="0" data-act="folist" data-id="${id}" data-k="followers"><b>${kfmt(st.followers ?? folN)}</b><span>Followers</span></div><div role="button" tabindex="0" data-act="folist" data-id="${id}" data-k="following"><b>${kfmt(st.following)}</b><span>Following</span></div><div><b>${kfmt(st.likes)}</b><span>Likes</span></div></div></div>
   <h1>${esc(name)}</h1><div class="pf-m">${p.username ? '@' + esc(p.username) : '@anonymous'}</div>
   ${anon ? `<span class="pf-anon">Anonymous profile${own ? ': others see an alias' : ''}</span>` : ''}
   <p class="pf-bio">${esc(p.bio || (own ? 'Add a short bio in Edit profile.' : 'No bio yet.'))}</p>
   <div class="pf-m"><span class="pf-dot ${isOn ? 'on' : ''}"></span>${isOn ? 'Online' : 'Offline'}${p.location_text ? ' · ' + esc(p.location_text) : ''} · ${kfmt(st.views)} view${st.views === 1 ? '' : 's'}</div>
   <div class="pfbtns">${btns}</div></div>
-  <div class="pfstats"><div><b>${kfmt(st.posts)}</b><span>Posts</span></div><div role="button" tabindex="0" data-act="folist" data-id="${id}" data-k="followers"><b>${kfmt(st.followers ?? folN)}</b><span>Followers</span></div><div role="button" tabindex="0" data-act="folist" data-id="${id}" data-k="following"><b>${kfmt(st.following)}</b><span>Following</span></div><div><b>${kfmt(st.likes)}</b><span>Likes</span></div></div>
   ${links ? `<div class="pfsoc">${links}</div>` : ''}</section>
-  <section class="pfc pfsec"><h2>Posts</h2><div id="pfposts"><div class="sk"></div></div></section>
+  <section class="pfc pfsec"><h2 class="d-flex justify-content-between align-items-center">Posts <span class="gtog"><button type="button" data-act="pgrid" data-m="list" aria-label="List view">☰</button><button type="button" data-act="pgrid" data-m="grid" aria-label="Grid view">▦</button></span></h2><div id="pfposts"><div class="sk"></div></div></section>
   <section class="pfc pfsec"><h2>About me</h2><p>${esc(p.intro || (own ? 'Tell people who you are in Edit profile.' : 'No introduction yet.'))}</p><h3>Programming interests</h3><div>${chips(p.interests)}</div><h3>Current goals</h3><p>${esc(p.goals || 'No goals added yet.')}</p></section>
   <section class="pfc pfsec"><h2>Technical skills</h2><div>${chips(sk, 'pf-chip s')}</div></section>
   ${own ? badgesHtml(st) : ''}
@@ -572,10 +572,11 @@ function vEditProfile() {
   avBlob = avFile = null;
   const p = profile, pj = p.projects || [], v = x => esc(x ?? ''), j = a => v((a || []).join(', ')), s = p.social || {};
   app.innerHTML = `<div class="pf"><form data-form="editprofile" class="pfc pfsec"><div class="d-flex justify-content-between align-items-center mb-3"><h2 class="m-0">Edit profile</h2><button type="button" class="pill" data-act="nav" data-v="profile">Cancel</button></div>
-  <label class="form-label">Profile photo</label><div class="d-flex align-items-center gap-3 mb-3"><div id="avprev">${avatar(p.display_name || p.username, p.avatar_url).replace('class="av"', 'class="av avbig"')}</div><div class="d-flex flex-wrap gap-2"><label class="pill mb-0">Choose photo<input type="file" name="avatar" accept="image/*" hidden></label><button type="button" class="pill" id="avadj" data-act="avadjust" hidden>Adjust</button></div></div>
+  <div class="edphoto"><div id="avprev">${avatar(p.display_name || p.username, p.avatar_url).replace('class="av"', 'class="av avbig"')}</div><label class="edchange mb-0">Change profile photo<input type="file" name="avatar" accept="image/*" hidden></label><button type="button" class="edchange" id="avadj" data-act="avadjust" hidden>Adjust photo</button></div>
   <label class="form-label">Display name</label><input class="form-control mb-3" name="display_name" maxlength="40" value="${v(p.display_name)}">
   <label class="form-label">Short bio</label><input class="form-control mb-3" name="bio" maxlength="160" value="${v(p.bio)}">
   <label class="form-label">Location (optional)</label><input class="form-control mb-3" name="location_text" maxlength="60" value="${v(p.location_text)}">
+  <details class="edmore"><summary>More about you <span class="small fmut">(optional: links, skills, projects)</span></summary>
   <label class="form-label">Cover image URL (https)</label><input class="form-control mb-3" name="cover_url" type="url" value="${v(p.cover_url)}">
   <label class="form-label">Introduction</label><textarea class="form-control mb-3" name="intro" rows="3" maxlength="600">${v(p.intro)}</textarea>
   <label class="form-label">Programming interests (comma separated)</label><input class="form-control mb-3" name="interests" value="${j(p.interests)}">
@@ -585,7 +586,8 @@ function vEditProfile() {
   ${['instagram', 'x', 'linkedin', 'portfolio'].map(k => `<label class="form-label">${k === 'x' ? 'X (Twitter)' : k[0].toUpperCase() + k.slice(1)} URL</label><input class="form-control mb-3" name="s_${k}" type="url" value="${v(s[k])}">`).join('')}
   <label class="form-label d-block">Looking for</label><div class="mb-3">${LOOK.map((l, i) => `<label class="me-3"><input type="checkbox" class="form-check-input" name="look${i}" ${(p.looking || []).includes(l) ? 'checked' : ''}> ${l}</label>`).join('')}</div>
   <h3>Projects (up to 3)</h3>${[0, 1, 2].map(i => `<div class="pfproj d-block"><input class="form-control mb-2" name="pt${i}" placeholder="Project title" maxlength="60" value="${v(pj[i]?.title)}"><input class="form-control mb-2" name="pd${i}" placeholder="Description" maxlength="200" value="${v(pj[i]?.desc)}"><input class="form-control mb-2" name="ps${i}" placeholder="Tech stack (comma separated)" value="${j(pj[i]?.stack)}"><input class="form-control mb-2" name="pr${i}" type="url" placeholder="GitHub repository URL" value="${v(pj[i]?.repo)}"><input class="form-control" name="pl${i}" type="url" placeholder="Live demo URL" value="${v(pj[i]?.demo)}"></div>`).join('')}
-  <button class="pill pri w-100 mt-3">Save changes</button></form></div>`;
+  </details>
+  <div class="edsave"><button class="pill pri w-100">Save changes</button></div></form></div>`;
 }
 
 // =====================================================================
@@ -673,8 +675,8 @@ async function vPost(id) {
   if (!p) { app.innerHTML = '<div class="empty">This post no longer exists.<br><button class="btn btn-primary btn-sm mt-2" data-act="nav" data-v="discover">Back to Home</button></div>'; return; }
   const [names, lk] = await Promise.all([nameMap([p.author, ...(cm || []).map(c => c.author)]), sb.from('feed_likes').select('post_id').eq('post_id', id).eq('user_id', me.id)]);
   app.innerHTML = `<div class="mb-2"><button class="btn btn-sm btn-outline-secondary" data-act="nav" data-v="discover">Back</button></div>${postCard(p, names, new Set((lk.data || []).map(x => x.post_id)))}
-  <div class="sec">Comments</div>${(cm || []).map(c => `<div class="cardx py-2"><div class="d-flex justify-content-between align-items-center"><small class="text-secondary" role="button" data-act="user" data-id="${c.author}">${esc(names[c.author]?.name || 'Developer')}</small>${c.author === me.id ? `<button class="fact" data-act="pcdel" data-id="${c.id}" data-pid="${id}">Delete</button>` : ''}</div><div class="fbody mb-0">${rich(c.body)}</div></div>`).join('') || '<p class="text-secondary">No comments yet.</p>'}
-  <form data-form="pcomment" data-id="${id}" class="d-flex gap-2 mt-2"><input class="form-control" name="body" maxlength="500" placeholder="Write a comment" required autocomplete="off"><button class="btn btn-primary">Post</button></form>`;
+  <div class="sec">Comments</div><div class="cmlist">${(cm || []).map(c => { const n = names[c.author] || {}; return `<div class="cmrow">${avatar(n.name, n.avatar_url)}<div class="cmbody"><div><b role="button" data-act="user" data-id="${c.author}">${esc(n.name || 'Developer')}</b> ${rich(c.body)}</div><div class="small fmut">${ago(c.created_at)}${c.author === me.id ? ` · <button class="fact cmdel" data-act="pcdel" data-id="${c.id}" data-pid="${id}">Delete</button>` : ''}</div></div></div>`; }).join('') || '<p class="text-secondary">No comments yet. Start the conversation.</p>'}</div>
+  <form data-form="pcomment" data-id="${id}" class="cmform">${avatar(profile?.display_name || profile?.username || 'Me', profile?.avatar_url)}<input class="form-control" name="body" maxlength="500" placeholder="Add a comment…" required autocomplete="off"><button class="cmpost">Post</button></form>`;
   hydrateImgs();
 }
 
@@ -814,7 +816,7 @@ async function adjustAvatar(file) {
 // =====================================================================
 // Round 4 (part 1): scale fixes, thumbnails, code posts, chat paging, code reviews. Needs round4.sql.
 // =====================================================================
-const APP_VERSION = '2026-12-12.1';
+const APP_VERSION = '2026-12-13.7';
 const PAGE = 15;
 let commTab = 'groups', LP = { n: 0, last: null }, chatMore = false;
 const CODE = {};                       // post id -> { lang, code }, used by Run / Fork / Copy
@@ -924,12 +926,12 @@ async function vFriends() {
   const sent = fs.filter(f => f.status === 'pending' && f.requester === me.id);
   const friends = fs.filter(f => f.status === 'accepted');
   const nm = id => esc(names[id]?.name || 'Developer');
-  app.innerHTML = `<h3>Requests</h3>${incoming.length ? incoming.map(f => `<div class="cardx d-flex justify-content-between align-items-center">
+  app.innerHTML = `<h3>Requests</h3>${incoming.length ? incoming.map(f => `<div class="cardx irow d-flex justify-content-between align-items-center">
       <div class="d-flex align-items-center gap-2">${avatar(names[f.requester]?.name, names[f.requester]?.avatar_url)}<b>${nm(f.requester)}</b></div><div class="d-flex gap-1"><button class="btn btn-sm btn-primary" data-act="accept" data-fid="${f.id}">Accept</button>
       <button class="btn btn-sm btn-outline-secondary" data-act="decline" data-fid="${f.id}">Decline</button></div></div>`).join('') : '<p class="text-secondary">No pending requests.</p>'}
     ${sent.length ? `<p class="small text-secondary">Waiting on: ${sent.map(f => nm(other(f))).join(', ')}</p>` : ''}
-    <h3 class="mt-3">Friends</h3>${friends.length ? friends.map(f => { const id = other(f); return `<div class="cardx d-flex justify-content-between align-items-center">
-      <div class="d-flex align-items-center gap-2" role="button" data-act="user" data-id="${id}">${avatar(names[id]?.name, names[id]?.avatar_url)}<b>${nm(id)}</b></div><div class="d-flex gap-1">
+    <h3 class="mt-3">Friends</h3>${friends.length ? friends.map(f => { const id = other(f); return `<div class="cardx irow d-flex justify-content-between align-items-center">
+      <div class="d-flex align-items-center gap-2" role="button" data-act="user" data-id="${id}">${avatar(names[id]?.name, names[id]?.avatar_url)}<div><b>${nm(id)}</b>${names[id]?.username ? `<div class="small fmut">@${esc(names[id].username)}</div>` : ''}</div></div><div class="d-flex gap-1">
       <button class="btn btn-sm btn-outline-primary" data-act="codewith" data-id="${id}">Code together</button><button class="btn btn-sm btn-primary" data-act="chat" data-id="${id}">Message</button></div></div>`; }).join('') : '<div class="empty">No friends yet.<br><button class="btn btn-primary btn-sm mt-2" data-act="finddev">Find developers</button></div>'}`;
 }
 
@@ -943,11 +945,10 @@ async function vChat(id) {
   const { data, error } = await chatQuery(id);
   if (error) return fail(error);
   chatMore = data.length === 50; const rows = [...data].reverse();
-  app.innerHTML = `<div class="d-flex justify-content-between align-items-center mb-2">
-    <button class="btn btn-sm btn-outline-secondary" data-act="nav" data-v="friends">Back</button><b>${esc(names[id]?.name || 'Developer')}</b>
-    <span></span></div>
+  const cn = names[id] || {};
+  app.innerHTML = `<div class="chathead"><button type="button" class="chback" data-act="nav" data-v="friends" aria-label="Back to friends">‹</button><div class="d-flex align-items-center gap-2" role="button" data-act="user" data-id="${id}">${avatar(cn.name, cn.avatar_url)}<div><b>${esc(cn.name || 'Developer')}</b>${cn.username ? `<div class="small fmut">@${esc(cn.username)}</div>` : ''}</div></div></div>
     <div class="chat" id="chat"><div id="chatolder" ${chatMore ? '' : 'hidden'} class="text-center"><button class="btn btn-sm btn-outline-secondary" data-act="chatolder">Load older messages</button></div>${rows.map(bubble).join('')}</div>
-    <form data-form="send" class="d-flex gap-2 mt-2"><label class="btn btn-outline-primary mb-0" aria-label="Send a picture">Photo<input type="file" accept="image/jpeg,image/png,image/webp" hidden data-chatimg></label><input class="form-control" name="body" placeholder="Message" maxlength="2000" autocomplete="off" required><button class="btn btn-primary">Send</button></form>
+    <form data-form="send" class="d-flex gap-2 mt-2 chform"><label class="btn btn-outline-primary mb-0" aria-label="Send a picture">Photo<input type="file" accept="image/jpeg,image/png,image/webp" hidden data-chatimg></label><input class="form-control" name="body" placeholder="Message" maxlength="2000" autocomplete="off" required><button class="btn btn-primary">Send</button></form>
     <div class="small text-secondary mt-2">Pictures only, no voice or video. Keep it work-safe: abusive language and adult content are blocked and can be reported. Location data is removed from pictures.</div>`;
   const c = $('#chat'); c.scrollTop = c.scrollHeight; hydrateImgs();
 }
@@ -958,13 +959,16 @@ function postCard(p, names, liked, saved = new Set()) {
   const n = names[p.author] || {}, mine = p.author === me.id, lk = liked.has(p.id), sv = saved.has(p.id);
   if (p.code) CODE[p.id] = { lang: p.code_lang, code: p.code };
   const lines = p.code ? p.code.split('\n') : [], long = lines.length > 12;
-  return `<div class="fpost" data-post="${p.id}"${mine ? ` data-raw="${esc(p.body || '')}"` : ''}><div class="d-flex justify-content-between align-items-center mb-2">
-    <div class="d-flex align-items-center gap-2" role="button" data-act="user" data-id="${p.author}">${avatar(n.name, n.avatar_url)}<div><b>${esc(n.name || 'Developer')}</b><div class="small fmut">${n.username ? '@' + esc(n.username) + ' · ' : ''}${ago(p.created_at)}${p.edited_at ? ' · edited' : ''}${profile && profile.pinned_post === p.id ? ' · 📌 pinned' : ''}</div></div></div>
-    ${mine ? `<span><button class="fact" data-act="pedit" data-id="${p.id}">Edit</button><button class="fact" data-act="ppin" data-id="${p.id}">${profile && profile.pinned_post === p.id ? 'Unpin' : 'Pin'}</button><button class="fact" data-act="pdel" data-id="${p.id}" data-path="${esc(p.image_path || '')}">Delete</button></span>` : `<button class="fact" data-act="preport" data-id="${p.id}">Report</button>`}</div>
-    ${p.body ? `<div class="fbody">${rich(p.body)}</div>` : ''}
+  const nm = esc(n.name || 'Developer');
+  return `<div class="fpost" data-post="${p.id}"${mine ? ` data-raw="${esc(p.body || '')}"` : ''}><div class="d-flex justify-content-between align-items-center mb-2 phead">
+    <div class="d-flex align-items-center gap-2" role="button" data-act="user" data-id="${p.author}">${avatar(n.name, n.avatar_url)}<div><b>${nm}</b><div class="small fmut">${n.username ? '@' + esc(n.username) + ' · ' : ''}${ago(p.created_at)}${p.edited_at ? ' · edited' : ''}${profile && profile.pinned_post === p.id ? ' · 📌 pinned' : ''}</div></div></div>
+    <button class="fact pmore" data-act="pmenu" data-id="${p.id}" aria-label="More options" aria-expanded="false">⋯</button></div>
+    <div class="pmenu" hidden>${mine ? `<button class="fact" data-act="pedit" data-id="${p.id}">Edit</button><button class="fact" data-act="ppin" data-id="${p.id}">${profile && profile.pinned_post === p.id ? 'Unpin' : 'Pin to profile'}</button><button class="fact" data-act="pdel" data-id="${p.id}" data-path="${esc(p.image_path || '')}">Delete</button>` : `<button class="fact" data-act="preport" data-id="${p.id}">Report this post</button>`}</div>
     ${p.image_path ? `<img class="postimg" loading="lazy" decoding="async" src="${esc(pubUrl(thumbOf(p.image_path)))}" data-full="${esc(p.image_path)}" data-bucket="post-images" alt="Post picture">` : ''}
     ${p.code ? `<div class="codewrap"><div class="codehead"><span>${{ html: 'HTML', css: 'CSS', js: 'JavaScript' }[p.code_lang] || ''}</span><span><button class="fact" data-act="prun" data-id="${p.id}">Run</button><button class="fact" data-act="pfork" data-id="${p.id}">Fork to Playground</button><button class="fact" data-act="pcopy" data-id="${p.id}">Copy</button></span></div><pre class="codeblk${long ? ' clip' : ''}"><code>${hl(p.code, p.code_lang)}</code></pre>${long ? `<button class="fact" data-act="pexpand">Show all ${lines.length} lines</button>` : ''}<div class="runbox" hidden></div></div>` : ''}
-    <div class="d-flex gap-1 mt-2"><button class="fact ${lk ? 'on' : ''}" data-act="plike" data-id="${p.id}" data-liked="${lk ? 1 : 0}">♥ <span>${p.likes}</span></button><button class="fact" data-act="popen" data-id="${p.id}">Comments ${p.comments}</button><button class="fact" data-act="pshare" data-id="${p.id}">Share</button><button class="fact ${sv ? 'on' : ''}" data-act="psave" data-id="${p.id}" data-saved="${sv ? 1 : 0}">${sv ? 'Saved' : 'Save'}</button></div></div>`;
+    <div class="pact"><button class="fact ${lk ? 'on' : ''}" data-act="plike" data-id="${p.id}" data-liked="${lk ? 1 : 0}" aria-label="Like"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7.500-4.600-9.500-9.200C1.200 8.600 3 5.500 6.200 5.500c1.900 0 3.200 1 3.800 2.100.6-1.100 1.900-2.100 3.800-2.100 3.200 0 5 3.100 3.700 6.300C19.500 16.400 12 21 12 21z"/></svg><span>${p.likes}</span></button><button class="fact" data-act="popen" data-id="${p.id}" aria-label="Comments"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.500 7.200L4 20l1-4.600A8 8 0 1 1 21 12z"/></svg><span>${p.comments}</span></button><button class="fact" data-act="pshare" data-id="${p.id}" aria-label="Share"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4z"/></svg></button><button class="fact ms-auto ${sv ? 'on' : ''}" data-act="psave" data-id="${p.id}" data-saved="${sv ? 1 : 0}" aria-label="${sv ? 'Saved' : 'Save'}"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg></button></div>
+    ${p.body ? `<div class="fbody"><b class="cap" data-act="user" data-id="${p.author}" role="button">${nm}</b> ${rich(p.body)}</div>` : ''}
+    ${p.comments > 0 ? `<button class="vall" data-act="popen" data-id="${p.id}">View ${p.comments > 1 ? 'all ' + p.comments + ' comments' : '1 comment'}</button>` : ''}</div>`;
 }
 async function loadPosts(filter, before) {
   let q = sb.from('feed').select('*').order('created_at', { ascending: false }).limit(PAGE);
@@ -990,7 +994,7 @@ async function feedFilter0() {
 const moreBtn = () => LP.n === PAGE ? `<button class="btn btn-outline-primary w-100 mb-3" data-act="fmore" data-before="${esc(LP.last)}">Load more</button>` : '';
 async function vFeed() {
   postFile = null;
-  $('#home').innerHTML = `<div class="ghostmark" aria-hidden="true">CODERCONNECT</div><section class="pkhero"><div class="eyebrow">Developer community</div><h1>Code that opens in <em>full colour</em></h1><p>Share what you are building, learn one small step at a time, and write code together with friends.</p><div class="row2"><button class="cta" data-act="nav" data-v="play">Open the Playground <i>↗</i></button><button class="tl" data-act="nav" data-v="friends">Find friends ↗</button></div></section>`+`<form data-form="newpost" class="cardx"><textarea class="form-control mb-2" name="body" rows="3" maxlength="1000" placeholder="Share your opinion, a tip or what you are building"></textarea><div id="pprev"></div>
+  $('#home').innerHTML = ``+`<form data-form="newpost" class="cardx"><textarea class="form-control mb-2" name="body" rows="3" maxlength="1000" placeholder="Share your opinion, a tip or what you are building"></textarea><div id="pprev"></div>
     <div id="codebox" hidden class="mb-2"><select class="form-select form-select-sm mb-2 w-auto" name="code_lang" aria-label="Code language"><option value="html">HTML</option><option value="css">CSS</option><option value="js">JavaScript</option></select><textarea class="form-control code tsm" name="code" rows="6" maxlength="4000" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="Paste or type your code (max 4000 characters)"></textarea></div>
     <div class="d-flex justify-content-between align-items-center gap-2 flex-wrap"><span class="d-flex gap-2"><label class="btn btn-sm btn-outline-primary mb-0">Add picture<input type="file" accept="image/jpeg,image/png,image/webp" hidden data-postimg></label><button type="button" class="btn btn-sm btn-outline-primary" data-act="ptogcode">Add code</button></span><button class="btn btn-sm btn-primary">Post</button></div></form>
     <div class="seg"><button data-act="fmode" data-m="all" class="${feedMode === 'all' ? 'on' : ''}">Everyone</button><button data-act="fmode" data-m="following" class="${feedMode === 'following' ? 'on' : ''}">Following</button><button data-act="fmode" data-m="saved" class="${feedMode === 'saved' ? 'on' : ''}">Saved</button></div>
@@ -1108,8 +1112,8 @@ async function vReviews() {
     <input class="form-control mb-2" name="note" maxlength="300" placeholder="What should reviewers look at? (optional)">
     <textarea class="form-control code tsm mb-2" name="code" rows="7" maxlength="6000" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="Paste your code (max 6000 characters)" required></textarea>
     <button class="btn btn-primary btn-sm">Request review</button></form>
-    ${(rs || []).map(r => `<div class="cardx" role="button" data-act="rvopen" data-id="${r.id}"><div class="d-flex justify-content-between gap-2"><b>${esc(r.title)}</b><span class="badge ${r.status === 'resolved' ? 'text-bg-success' : 'text-bg-secondary'}">${r.status}</span></div>
-      <div class="small text-secondary">${{ html: 'HTML', css: 'CSS', js: 'JavaScript' }[r.lang]} · by ${esc(names[r.author]?.name || 'Developer')} · ${r.group_id ? 'only ' + esc(gname[r.group_id] || 'a group') : 'everyone'} · ${r.comments_count} comment${r.comments_count === 1 ? '' : 's'} · ${ago(r.created_at)}</div></div>`).join('') || '<p class="text-secondary">No review requests yet. Be the first.</p>'}`;
+    ${(rs || []).map(r => `<div class="cardx irow d-flex gap-2 align-items-start" role="button" data-act="rvopen" data-id="${r.id}">${avatar(names[r.author]?.name, names[r.author]?.avatar_url)}<div class="flex-grow-1 min-w-0"><div class="d-flex justify-content-between gap-2"><b>${esc(r.title)}</b><span class="badge ${r.status === 'resolved' ? 'text-bg-success' : 'text-bg-secondary'}">${r.status}</span></div>
+      <div class="small text-secondary">${{ html: 'HTML', css: 'CSS', js: 'JavaScript' }[r.lang]} · by ${esc(names[r.author]?.name || 'Developer')} · ${r.group_id ? 'only ' + esc(gname[r.group_id] || 'a group') : 'everyone'} · ${r.comments_count} comment${r.comments_count === 1 ? '' : 's'} · ${ago(r.created_at)}</div></div></div>`).join('') || '<p class="text-secondary">No review requests yet. Be the first.</p>'}`;
 }
 async function vReview(id) {
   if (!/^[0-9a-f-]{36}$/i.test(id)) return go('communities');
@@ -1482,14 +1486,15 @@ function joinFromHash() {
 // Round 4 (part 3): themes, command palette, shortcuts, maintenance, error log, updates, offline app
 // =====================================================================
 
-// ---------- themes: Dark, Light, Neon ----------
-const THEMES = [['peacock', 'Peacock'], ['dark', 'Dark'], ['light', 'Light'], ['neon', 'Neon']];
-const curTheme = () => document.documentElement.getAttribute('data-ui') || 'peacock';
+// ---------- themes: Dark and Light (first run follows the phone setting) ----------
+const THEMES = [['dark', 'Dark'], ['light', 'Light']];
+const curTheme = () => document.documentElement.getAttribute('data-ui') === 'light' ? 'light' : 'dark';
 function applyTheme(t) {
-  document.documentElement.setAttribute('data-ui', t); document.documentElement.setAttribute('data-bs-theme', (t === 'light' || t === 'peacock') ? 'light' : 'dark');
-  document.querySelector('meta[name=theme-color]')?.setAttribute('content', { peacock: '#E2E8E1', dark: '#14112B', light: '#f4f5fb', neon: '#050816' }[t]); lsSet('cc_ui2', t);
+  t = t === 'light' ? 'light' : 'dark';
+  document.documentElement.setAttribute('data-ui', t); document.documentElement.setAttribute('data-bs-theme', t);
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', t === 'light' ? '#f5f6f8' : '#0f1115'); lsSet('cc_ui3', t);
 }
-const cycleTheme = () => { const i = THEMES.findIndex(x => x[0] === curTheme()), n = THEMES[(i + 1) % THEMES.length]; applyTheme(n[0]); toast('Theme: ' + n[1]); };
+const cycleTheme = () => { const n = curTheme() === 'light' ? 'dark' : 'light'; applyTheme(n); toast('Theme: ' + (n === 'light' ? 'Light' : 'Dark')); };
 applyTheme(curTheme());
 
 
@@ -1716,7 +1721,7 @@ Object.assign(acts, {
     const on = d.saved === '1'; el = el || document.querySelector(`[data-act=psave][data-id="${CSS.escape(d.id)}"]`);
     const r = on ? await sb.from('saved_posts').delete().eq('post_id', d.id) : await sb.from('saved_posts').insert({ post_id: d.id });
     if (r.error) return fail(r.error, 'Could not save. Run round5.sql first.');
-    if (el) { el.dataset.saved = on ? '0' : '1'; el.textContent = on ? 'Save' : 'Saved'; el.classList.toggle('on', !on); }
+    if (el) { el.dataset.saved = on ? '0' : '1'; el.setAttribute('aria-label', on ? 'Save' : 'Saved'); el.classList.toggle('on', !on); }
     toast(on ? 'Removed from saved' : 'Saved. Find it under Feed, Saved');
     if (on && feedMode === 'saved') el?.closest('.fpost')?.remove();
   }
@@ -1767,7 +1772,7 @@ async function openNotifs() {
   NOTE.items = data || []; const names = await nameMap([...new Set(NOTE.items.map(x => x.actor).filter(Boolean))]);
   const alerts = lsGet('cc_alerts', false) && 'Notification' in window && Notification.permission === 'granted';
   box.innerHTML = `<div class="d-flex flex-wrap gap-2 mb-2"><button class="btn btn-sm btn-outline-primary" data-act="nalerts">Phone alerts: ${alerts ? 'on' : 'off'}</button>${NOTE.items.length ? '<button class="btn btn-sm btn-outline-secondary" data-act="nclear">Clear all</button>' : ''}</div>`
-    + (NOTE.items.length ? NOTE.items.map((x, i) => `<button type="button" class="nitem ${x.read ? '' : 'unread'}" data-act="nopen" data-i="${i}"><div><b>${esc(names[x.actor]?.name || 'Someone')}</b> ${esc(noteText[x.kind] || 'sent an update')}${x.preview ? `<div class="small fmut">${esc(x.preview)}</div>` : ''}</div><small class="fmut">${ago(x.created_at)}</small></button>`).join('') : '<div class="empty">Nothing yet. Likes, comments, follows and friend requests show up here.</div>')
+    + (NOTE.items.length ? NOTE.items.map((x, i) => `<button type="button" class="nitem ${x.read ? '' : 'unread'}" data-act="nopen" data-i="${i}">${avatar(names[x.actor]?.name, names[x.actor]?.avatar_url)}<div class="flex-grow-1 text-start"><b>${esc(names[x.actor]?.name || 'Someone')}</b> ${esc(noteText[x.kind] || 'sent an update')}${x.preview ? `<div class="small fmut">${esc(x.preview)}</div>` : ''}</div><small class="fmut">${ago(x.created_at)}</small></button>`).join('') : '<div class="empty">Nothing yet. Likes, comments, follows and friend requests show up here.</div>')
     + `<div class="small text-secondary mt-3">Alerts appear while CoderConnect is open or running in the background. When the app is fully closed, nothing can reach you without a paid push server.</div>`;
   if (NOTE.items.some(x => !x.read)) { await sb.rpc('notif_read_all'); setBell(0); }
 }
@@ -2321,5 +2326,114 @@ vFeed = async function () {
 Object.assign(acts, { starthide: () => { stMark('hide'); $('#startc')?.remove(); }, startgo: d => ST_ITEMS[+d.i]?.[2]() });
 // shortcuts in the menu and the command palette
 const TOOL_CMDS = () => [['Developer tools (all)', () => { PG.s = 'tools'; go('play'); }], ...['Contrast', 'Hash', 'Make', 'Time', 'Text', 'URL', 'Shadow'].map(t => ['Tool: ' + ({ Contrast: 'colour contrast checker', Hash: 'hash text (SHA)', Make: 'password / UUID / sample text', Time: 'Unix time converter', Text: 'text cleaner and counter', URL: 'link encoder and reader', Shadow: 'box-shadow maker' })[t], () => { toolTab = t; PG.s = 'tools'; go('play'); }])];
+
+// =====================================================================
+// Round 14: auto "load more" while scrolling, pull down to refresh, back-to-top
+// =====================================================================
+(() => {
+  let io = null, seen = new WeakSet();
+  const watch = () => {
+    if (!('IntersectionObserver' in window)) return;
+    io = io || new IntersectionObserver(es => es.forEach(en => { if (en.isIntersecting && !seen.has(en.target) && !en.target.disabled) { seen.add(en.target); en.target.click(); } }), { rootMargin: '300px' });
+    document.querySelectorAll('[data-act=fmore],[data-act=devmore]').forEach(b => { if (!seen.has(b)) io.observe(b); });
+  };
+  new MutationObserver(() => watch()).observe(document.getElementById('app'), { childList: true, subtree: true }); watch();
+  // pull down at the top of Home to refresh
+  const ind = document.createElement('div'); ind.id = 'ptr'; ind.setAttribute('aria-hidden', 'true'); ind.textContent = '↓ Pull to refresh'; document.body.append(ind);
+  let y0 = 0, pull = 0, on = false;
+  addEventListener('touchstart', e => { on = view === 'discover' && scrollY <= 0 && e.touches.length === 1 && !e.target.closest('textarea,input,.modal,#legal,[data-pgcode]'); y0 = e.touches[0].clientY; pull = 0; }, { passive: true });
+  addEventListener('touchmove', e => { if (!on) return; pull = e.touches[0].clientY - y0; if (pull > 8 && scrollY <= 0) { const k = Math.min(pull, 120); ind.style.transform = `translate(-50%, ${k - 40}px)`; ind.style.opacity = Math.min(1, k / 80); ind.textContent = pull > 80 ? 'Release to refresh' : '↓ Pull to refresh'; } }, { passive: true });
+  addEventListener('touchend', () => { if (!on) return; on = false; const go2 = pull > 80; ind.style.transform = ''; ind.style.opacity = 0; pull = 0; if (go2) { toast('Refreshing…'); try { navigator.vibrate?.(8); } catch { } go('discover'); } }, { passive: true });
+  // back to top after scrolling down
+  const up = document.createElement('button'); up.id = 'totop'; up.type = 'button'; up.setAttribute('aria-label', 'Back to top'); up.textContent = '↑'; up.hidden = true; document.body.append(up);
+  up.onclick = () => scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  let tk = 0; addEventListener('scroll', () => { if (tk) return; tk = requestAnimationFrame(() => { tk = 0; up.hidden = scrollY < 900 || !['discover', 'friends', 'communities', 'notifications'].includes(view); }); }, { passive: true });
+})();
+
+// =====================================================================
+// Round 15: Instagram-style layout (posts, stories row, icon bar, profile header)
+// =====================================================================
+Object.assign(acts, {
+  pmenu: d => { const c = document.querySelector(`[data-post="${CSS.escape(d.id)}"]`), m = c?.querySelector('.pmenu'); if (!m) return; m.hidden = !m.hidden; c.querySelector('.pmore')?.setAttribute('aria-expanded', String(!m.hidden)); }
+});
+document.addEventListener('click', e => { if (e.target.closest('[data-act=pmenu],.pmenu')) return; document.querySelectorAll('.pmenu:not([hidden])').forEach(m => { m.hidden = true; m.closest('.fpost')?.querySelector('.pmore')?.setAttribute('aria-expanded', 'false'); }); }, true);
+const _vFeedIG = vFeed;
+vFeed = async function () {
+  const r = await _vFeedIG.apply(this, arguments);
+  try {
+    const h = $('#home'); if (!h || $('#stories')) return r;
+    const box = document.createElement('div'); box.id = 'stories'; box.className = 'stories'; box.setAttribute('aria-label', 'People you follow');
+    const mine = profile || {}; box.innerHTML = `<button type="button" class="stry me" data-act="nav" data-v="profile"><span class="sring add">${avatar(mine.display_name || mine.username || 'Me', mine.avatar_url)}<i>+</i></span><span class="sname">Your profile</span></button>`;
+    h.prepend(box);
+    const { data } = await sb.from('follows').select('followee').eq('follower', me.id).order('created_at', { ascending: false }).limit(14);
+    const ids = (data || []).map(x => x.followee); if (!ids.length) return r;
+    const names = await nameMap(ids);
+    box.insertAdjacentHTML('beforeend', ids.map(id => { const n = names[id] || {}; return `<button type="button" class="stry" data-act="user" data-id="${id}"><span class="sring">${avatar(n.name, n.avatar_url)}</span><span class="sname">${esc((n.name || 'Developer').split(' ')[0])}</span></button>`; }).join(''));
+  } catch { }
+  return r;
+};
+
+// ---- double-tap a post picture to like it (heart burst); a single tap still opens the picture after a short wait
+(() => {
+  let timer = 0;
+  document.addEventListener('click', e => {
+    const img = e.target.closest('.fpost .postimg'); if (!img) return;
+    if (img.__igpass) { img.__igpass = false; return; }
+    e.stopPropagation(); e.preventDefault();
+    if (timer) {
+      clearTimeout(timer); timer = 0;
+      const b = img.closest('.fpost').querySelector('[data-act=plike]'); if (b && b.dataset.liked !== '1') b.click();
+      const h = document.createElement('div'); h.className = 'hburst'; h.textContent = '♥'; const w = img.parentElement, r = w.getBoundingClientRect(); h.style.left = (e.clientX - r.left) + 'px'; h.style.top = (e.clientY - r.top) + 'px';
+      if (getComputedStyle(w).position === 'static') w.style.position = 'relative'; w.appendChild(h); setTimeout(() => h.remove(), 800);
+      try { navigator.vibrate?.(10); } catch { } return;
+    }
+    const x = e.clientX, y = e.clientY;
+    timer = setTimeout(() => { timer = 0; img.__igpass = true; img.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX: x, clientY: y })); }, 280);
+  }, true);
+})();
+
+// ---- profile posts: grid or list (like a photo profile)
+(() => {
+  const set = m => { document.documentElement.classList.toggle('pgrid', m === 'grid'); try { localStorage.setItem('cc_pgrid', m); } catch { } document.querySelectorAll('.gtog button').forEach(b => b.classList.toggle('on', b.dataset.m === m)); };
+  try { if (localStorage.getItem('cc_pgrid') === 'grid') document.documentElement.classList.add('pgrid'); } catch { }
+  Object.assign(acts, { pgrid: d => set(d.m) });
+  new MutationObserver(() => { const m = document.documentElement.classList.contains('pgrid') ? 'grid' : 'list'; document.querySelectorAll('.gtog button').forEach(b => b.classList.toggle('on', b.dataset.m === m)); }).observe(document.getElementById('app'), { childList: true, subtree: true });
+  document.addEventListener('click', e => { if (!document.documentElement.classList.contains('pgrid')) return; const f = e.target.closest('#pfposts .fpost'); if (!f) return; e.stopPropagation(); e.preventDefault(); go('post', f.dataset.post); }, true);
+})();
+
+// ---- Playground "More" menu closes after a choice or a tap outside
+document.addEventListener('click', e => { document.querySelectorAll('details.pgmore[open]').forEach(d => { if (!d.contains(e.target) || e.target.closest('.pgmorebox button')) d.open = false; }); }, true);
+
+// =====================================================================
+// Round 16: safety net, a page that fails to load shows a clear "Try again" instead of staying blank
+// =====================================================================
+(() => {
+  const _go = go; let tok = 0, lastArg;
+  const blank = () => { const t = app.innerText.trim(); return !t || /^Loading…?$/.test(t) || (!!app.querySelector('.sk') && t.length < 20 && !app.querySelector('.fpost,.cardx')); };
+  const panel = () => { app.innerHTML = `<div class="empty"><div style="font-size:2rem" aria-hidden="true">📡</div><b>This page did not load</b><div class="small text-secondary my-1">Check your internet connection, then try again.</div><button class="btn btn-primary btn-sm mt-2" data-act="retrygo">Try again</button></div>`; };
+  go = function (v, a) { const my = ++tok; lastArg = a; const r = _go.apply(this, arguments); setTimeout(() => { if (my === tok && !app.innerText.trim()) panel(); }, 3000); setTimeout(() => { if (my === tok && blank()) panel(); }, 10000); return r; };
+  const soon = () => { const my = tok; setTimeout(() => { if (my === tok && blank()) panel(); }, 1500); };
+  addEventListener('unhandledrejection', soon); addEventListener('error', soon);
+  Object.assign(acts, { retrygo: () => go(view, lastArg) });
+})();
+
+// =====================================================================
+// Round 17: "+" Create sheet and Search button in the header
+// =====================================================================
+function openCreate() {
+  const focusComposer = () => { go('discover'); setTimeout(() => { const t = $('#home textarea[name=body], #home textarea'); if (t) { t.scrollIntoView({ block: 'center' }); t.focus(); } }, 700); };
+  const items = [
+    ['✍️  New post', focusComposer],
+    ['💻  Share a code snippet', () => { focusComposer(); setTimeout(() => { const b = $('#codebox'); if (b && b.hidden) acts.ptogcode(); }, 1000); }],
+    ['🧪  New project in the Playground', () => { PG.s = 'ed'; go('play'); }],
+    ['🔍  Ask for a code review', () => { commTab = 'reviews'; go('communities'); }],
+    ['👥  Start a group', () => { commTab = 'groups'; go('communities'); setTimeout(() => $('[data-form=newcomm] [name=name]')?.focus(), 700); }],
+    ['🤝  Invite a friend to code together', () => go('friends')]];
+  $('#legalT').textContent = 'Create';
+  const box = $('#legalB'); box.innerHTML = items.map(([n], i) => `<button type="button" class="menuitem" data-mi="${i}">${esc(n)}</button>`).join('');
+  box.onclick = e => { const b = e.target.closest('[data-mi]'); if (!b) return; box.onclick = null; try { bootstrap.Modal.getOrCreateInstance($('#legal')).hide(); } catch { } setTimeout(items[+b.dataset.mi][1], 250); };
+  bootstrap.Modal.getOrCreateInstance($('#legal')).show();
+}
+Object.assign(acts, { create: openCreate, search: () => openCmd() });
 
 boot();
