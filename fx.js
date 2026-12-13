@@ -11,16 +11,16 @@
   // ---------------------------------------------------------------- settings
   const DEF = {
     motion: { enter: reduce ? 'fade' : 'auto', speed: reduce ? 'off' : 'normal', page: reduce ? 'none' : 'auto', press: !reduce, stagger: !reduce },
-    light: { mode: reduce ? 'off' : 'spot', touch: reduce ? 'off' : 'ripple', glow: true, cards: true },
-    tex: { id: 'auto', target: 'cards', strength: 26, size: 100 },
+    light: { mode: 'off', touch: reduce ? 'off' : 'ripple', glow: false, cards: false },
+    tex: { id: 'none', target: 'cards', strength: 0, size: 100 },
     sound: { on: true, vol: 40, pack: 'soft', all: true, off: {} },
-    vis: { mood: true, accent: 'auto', ambient: reduce ? 'none' : 'auto', focus: 'auto', aura: 'ring', auraColor: '#8b5cf6', shimmer: true, fab: false }
+    vis: { mood: false, accent: 'auto', ambient: 'none', focus: 'off', aura: 'none', auraColor: '#8b5cf6', shimmer: false, fab: false }
   };
   let S;
-  try { S = JSON.parse(localStorage.getItem('cc_fx2') || 'null'); } catch { S = null; }
+  try { S = JSON.parse(localStorage.getItem('cc_fx3') || 'null'); } catch { S = null; }
   const merge = (d, s) => { const o = {}; for (const k in d) o[k] = (d[k] && typeof d[k] === 'object' && !Array.isArray(d[k])) ? merge(d[k], (s && s[k]) || {}) : (s && k in s ? s[k] : d[k]); return o; };
   S = merge(DEF, S || {});
-  const save = () => { try { localStorage.setItem('cc_fx2', JSON.stringify(S)); } catch { } };
+  const save = () => { try { localStorage.setItem('cc_fx3', JSON.stringify(S)); } catch { } };
 
   // ---------------------------------------------------------------- textures (drawn as SVG, no image files)
   const svg = (w, h, inner, defs = '') => `<svg xmlns='http://www.w3.org/2000/svg' width='${w}' height='${h}' viewBox='0 0 ${w} ${h}'>${defs ? '<defs>' + defs + '</defs>' : ''}${inner}</svg>`;
@@ -230,7 +230,7 @@ html.embed main{padding-top:8px!important;padding-bottom:16px!important}
     R.dataset.aura = v.aura; R.style.setProperty('--auc', v.auraColor); R.dataset.focus = focusNow();
     let id = t.id; if (id === 'auto') id = AUTOTEX[viewNow] || 'none';
     const on = id !== 'none' && TEX[id];
-    R.style.setProperty('--tex', on ? texUrl(id) : 'none'); R.style.setProperty('--texop', (t.strength / 100 * (R.dataset.ui === 'peacock' ? .55 : 1)).toFixed(2));
+    R.style.setProperty('--tex', on ? texUrl(id) : 'none'); R.style.setProperty('--texop', (t.strength / 100 * (R.dataset.ui === 'peacock' ? .3 : 1)).toFixed(2));
     R.style.setProperty('--texsz', on ? Math.round(TEX[id][3] * t.size / 100) + 'px' : '140px');
     R.toggleAttribute('data-texbg', !!on && /^(bg|both|all)$/.test(t.target)); R.toggleAttribute('data-texcards', !!on && /^(cards|both|all)$/.test(t.target)); R.toggleAttribute('data-texbars', !!on && /^(bars|all)$/.test(t.target));
     R.toggleAttribute('data-amb', ambNow() !== 'none' && !EMBED); ambStart();
