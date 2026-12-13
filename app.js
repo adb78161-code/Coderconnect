@@ -550,7 +550,7 @@ async function pfPage(p, own) {
   const sk = p.skills || [], pj = p.projects || [];
   app.innerHTML = `<div class="pf"><section class="pfc"><div class="pfcover">${imgOk(p.cover_url) ? `<img src="${esc(p.cover_url)}" alt="" onerror="this.remove()">` : ''}<div class="pfact">${own ? `<button class="pill ico" data-act="pfshare" data-id="${id}" aria-label="Share profile">⇪</button>` : `<button class="pill ${fol ? 'on' : ''}" data-act="follow" data-id="${id}" data-on="${fol ? 1 : 0}">${fol ? 'Following' : 'Follow +'}</button>`}</div></div>
   <div class="pfhead pfig"><div class="pfrow"><div class="ring" style="--t:${sc}" data-bs-toggle="tooltip" data-bs-title="Experience score ${sc}%. Based on profile completeness, skills, projects and links." tabindex="0">${avatar(name, p.avatar_url).replace('class="av"', 'class="av pfav"')}<span class="score">${sc}%</span></div>
-  <div class="pfstats"><div><b>${kfmt(st.posts)}</b><span>Posts</span></div><div role="button" tabindex="0" data-act="folist" data-id="${id}" data-k="followers"><b>${kfmt(st.followers ?? folN)}</b><span>Followers</span></div><div role="button" tabindex="0" data-act="folist" data-id="${id}" data-k="following"><b>${kfmt(st.following)}</b><span>Following</span></div><div><b>${kfmt(st.likes)}</b><span>Likes</span></div></div></div>
+  <div class="pfstats"><div role="button" tabindex="0" data-act="pfposts"><b>${kfmt(st.posts)}</b><span>Posts</span></div><div role="button" tabindex="0" data-act="folist" data-id="${id}" data-k="followers"><b>${kfmt(st.followers ?? folN)}</b><span>Followers</span></div><div role="button" tabindex="0" data-act="folist" data-id="${id}" data-k="following"><b>${kfmt(st.following)}</b><span>Following</span></div><div><b>${kfmt(st.likes)}</b><span>Likes</span></div></div></div>
   <h1>${esc(name)}</h1><div class="pf-m">${p.username ? '@' + esc(p.username) : '@anonymous'}</div>
   ${anon ? `<span class="pf-anon">Anonymous profile${own ? ': others see an alias' : ''}</span>` : ''}
   <p class="pf-bio">${esc(p.bio || (own ? 'Add a short bio in Edit profile.' : 'No bio yet.'))}</p>
@@ -816,7 +816,7 @@ async function adjustAvatar(file) {
 // =====================================================================
 // Round 4 (part 1): scale fixes, thumbnails, code posts, chat paging, code reviews. Needs round4.sql.
 // =====================================================================
-const APP_VERSION = '2026-12-13.7';
+const APP_VERSION = '2026-12-14.2';
 const PAGE = 15;
 let commTab = 'groups', LP = { n: 0, last: null }, chatMore = false;
 const CODE = {};                       // post id -> { lang, code }, used by Run / Fork / Copy
@@ -2435,5 +2435,214 @@ function openCreate() {
   bootstrap.Modal.getOrCreateInstance($('#legal')).show();
 }
 Object.assign(acts, { create: openCreate, search: () => openCmd() });
+
+// =====================================================================
+// Round 18: no browser page menu on long press; message actions sheet; counts you can tap
+// =====================================================================
+document.addEventListener('contextmenu', e => {
+  const t = e.target; if (!t?.closest) return;
+  if (t.closest('input,textarea,select,[contenteditable=true],pre,code,.codeblk')) return;      // keep copy and paste where people type or read code
+  const b = t.closest('.bub[data-mid]');
+  if (b) {                                                  // long press on a message: our own small menu
+    e.preventDefault(); const mine = b.classList.contains('me'), id = b.dataset.mid, img = b.querySelector('.chatimg');
+    const clone = b.cloneNode(true); clone.querySelectorAll('small').forEach(x => x.remove()); const text = clone.textContent.trim();
+    const items = [...(text ? [['Copy message', async () => { try { await navigator.clipboard.writeText(text); toast('Copied'); } catch { toast('Could not copy'); } }]] : []),
+      ...(mine ? [['Delete message', () => acts.delmsg({ id, path: img?.dataset.full || '' })]] : [['Report message', () => acts.report({ id })]])];
+    $('#legalT').textContent = 'Message'; const box = $('#legalB');
+    box.innerHTML = items.map(([n], i) => `<button type="button" class="menuitem" data-mi="${i}">${esc(n)}</button>`).join('');
+    box.onclick = ev => { const x = ev.target.closest('[data-mi]'); if (!x) return; box.onclick = null; try { bootstrap.Modal.getOrCreateInstance($('#legal')).hide(); } catch { } setTimeout(items[+x.dataset.mi][1], 250); };
+    bootstrap.Modal.getOrCreateInstance($('#legal')).show(); return;
+  }
+  if (!getSelection()?.toString()) e.preventDefault();      // no "Back / Forward / Reload / Print" page menu inside the app
+});
+// Posts count: tap to jump to the posts
+Object.assign(acts, { pfposts: () => { const el = $('#pfposts'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); } });
+
+// =====================================================================
+// Round 19: message inbox on the Friends page (last message, time, unread dot, newest first)
+// =====================================================================
+(() => {
+  const K = 'cc_seen', get = () => { try { return JSON.parse(localStorage.getItem(K) || '{}'); } catch { return {}; } };
+  const seen = id => { const o = get(); o[id] = new Date().toISOString(); try { localStorage.setItem(K, JSON.stringify(o)); } catch { } };
+  const _vChat = vChat; vChat = async function (id) { seen(id); const r = await _vChat.apply(this, arguments); seen(id); return r; };
+  const _push = pushBubble; pushBubble = function (m) { const r = _push.apply(this, arguments); if (view === 'chat' && openChat) seen(openChat); return r; };
+  const short = (t, n) => { t = (t || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
+  const when = iso => { const d = new Date(iso), n = new Date(); if (d.toDateString() === n.toDateString()) return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); const days = Math.floor((n - d) / 864e5); return days < 7 ? d.toLocaleDateString([], { weekday: 'short' }) : d.toLocaleDateString([], { day: 'numeric', month: 'short' }); };
+  const _vFriends = vFriends;
+  vFriends = async function () {
+    const r = await _vFriends.apply(this, arguments);
+    try {
+      const rows = [...app.querySelectorAll('.irow')].filter(x => x.querySelector('[data-act=chat]')); if (!rows.length) return r;
+      const { data } = await sb.from('messages').select('sender,recipient,body,image_path,created_at').or(`sender.eq.${me.id},recipient.eq.${me.id}`).order('created_at', { ascending: false }).limit(200);
+      const last = {}; (data || []).forEach(m => { const o = m.sender === me.id ? m.recipient : m.sender; if (!last[o]) last[o] = m; });
+      const sn = get(); let unreadN = 0;
+      rows.forEach(row => {
+        const id = row.querySelector('[data-act=chat]').dataset.id, m = last[id], info = row.querySelector('[data-act=user] > div:last-child:not(.av)'); row._t = m ? +new Date(m.created_at) : 0;
+        if (!m || !info) return;
+        const mine = m.sender === me.id, un = !mine && (!sn[id] || new Date(m.created_at) > new Date(sn[id]));
+        const txt = m.image_path ? '📷 Photo' : (/^\[?(collab|invite)/i.test(m.body || '') ? '💻 Code invite' : short(m.body, 38));
+        info.innerHTML = `<b>${info.querySelector('b')?.innerHTML || ''}</b><div class="small ${un ? 'fw-bold' : 'fmut'} inbprev">${mine ? 'You: ' : ''}${esc(txt)} · ${when(m.created_at)}</div>`;
+        if (un) { unreadN++; row.classList.add('hasun'); row.querySelector('.av')?.classList.add('unav'); }
+      });
+      rows.sort((a, b) => b._t - a._t);
+      const h = [...app.querySelectorAll('h3')].find(x => /^Friends/.test(x.textContent));
+      if (h) { if (unreadN) h.innerHTML = `Friends <span class="badge text-bg-primary">${unreadN} new</span>`; let ref = h; rows.forEach(rw => { ref.after(rw); ref = rw; }); }
+    } catch { }
+    return r;
+  };
+})();
+
+// =====================================================================
+// Round 20: notifications grouped (New / Today / This week / Earlier) with a Follow back button
+// =====================================================================
+(() => {
+  const _on = openNotifs;
+  openNotifs = async function () {
+    await _on.apply(this, arguments);
+    try {
+      const box = $('#legalB'), btns = [...box.querySelectorAll('.nitem')]; if (!btns.length) return;
+      const now = Date.now(), grp = x => { if (!x.read) return 'New'; const d = (now - new Date(x.created_at)) / 864e5; return d < 1 ? 'Today' : d < 7 ? 'This week' : 'Earlier'; };
+      let last = ''; btns.forEach(b => { const x = NOTE.items[+b.dataset.i]; if (!x) return; const g = grp(x); if (g !== last) { b.insertAdjacentHTML('beforebegin', `<div class="nhead">${g}</div>`); last = g; } });
+      const fk = NOTE.items.filter(x => x.kind === 'follow' && x.actor); if (!fk.length) return;
+      const { data } = await sb.from('follows').select('followee').eq('follower', me.id).in('followee', [...new Set(fk.map(x => x.actor))]); const have = new Set((data || []).map(r => r.followee));
+      btns.forEach(b => { const x = NOTE.items[+b.dataset.i]; if (x?.kind === 'follow' && !have.has(x.actor)) b.insertAdjacentHTML('beforeend', `<span class="nfb" role="button" tabindex="0" data-act="nfollow" data-id="${x.actor}">Follow back</span>`); });
+    } catch { }
+  };
+  Object.assign(acts, {
+    nfollow: async d => {
+      const el = document.querySelector(`.nfb[data-id="${CSS.escape(d.id)}"]`); if (el) { el.textContent = '…'; el.removeAttribute('data-act'); }
+      const { error } = await sb.from('follows').insert({ follower: me.id, followee: d.id });
+      if (error) { if (el) { el.textContent = 'Follow back'; el.dataset.act = 'nfollow'; } return fail(error, 'Could not follow'); }
+      document.querySelectorAll(`.nfb[data-id="${CSS.escape(d.id)}"]`).forEach(e => { e.textContent = 'Following ✓'; e.classList.add('done'); e.removeAttribute('data-act'); }); toast('Following');
+    }
+  });
+})();
+
+
+// =====================================================================
+// Round 21: Code Stories (24 hours). Needs round11.sql
+// =====================================================================
+const ST_BG = ['linear-gradient(135deg,#7C5CFF,#F0529C)', 'linear-gradient(135deg,#0f2027,#2c5364)', 'linear-gradient(135deg,#f5a623,#f0529C)', 'linear-gradient(135deg,#11998e,#38ef7d)', 'linear-gradient(135deg,#232526,#414345)', 'linear-gradient(135deg,#1d2b64,#f8cdda)', 'linear-gradient(135deg,#ee0979,#ff6a00)', 'linear-gradient(135deg,#3a1c71,#d76d77,#ffaf7b)'];
+let STORIES = [];   // visible, unexpired stories (oldest first)
+let STSEEN = new Set();
+async function loadStories() {
+  try {
+    const { data, error } = await sb.from('stories').select('id,author,body,code,bg,created_at').order('created_at', { ascending: true }).limit(200);
+    if (error) throw error; STORIES = data || [];
+    if (STORIES.length) { const { data: v } = await sb.from('story_views').select('story_id').eq('viewer', me.id).in('story_id', STORIES.map(x => x.id)); STSEEN = new Set((v || []).map(x => x.story_id)); } else STSEEN = new Set();
+  } catch { STORIES = []; }
+}
+function stGroups() {
+  const g = {}; STORIES.forEach(s => (g[s.author] = g[s.author] || []).push(s)); return g;
+}
+function stRing(id, nm, url, label, extra) {
+  return `<button type="button" class="stry${extra || ''}" data-act="stopen" data-id="${id}"><span class="sring${extra === ' seen' ? ' seen' : ''}">${avatar(nm, url)}</span><span class="sname">${esc(label)}</span></button>`;
+}
+async function renderStories() {
+  const box = $('#stories'); if (!box) return;
+  await loadStories();
+  const g = stGroups(), mineS = g[me.id] || [], mp = profile || {};
+  const olds = [...box.querySelectorAll('.stry[data-act=user]')].map(b => b.dataset.id);
+  const ids = [...new Set([...Object.keys(g).filter(x => x !== me.id), ...olds])];
+  const names = ids.length ? await nameMap(ids) : {};
+  const unseen = a => (g[a] || []).some(s => !STSEEN.has(s.id));
+  const withS = ids.filter(a => g[a]).sort((a, b) => unseen(b) - unseen(a));
+  const noS = ids.filter(a => !g[a]);
+  const me1 = `<span class="stry me"><button type="button" class="stybtn" data-act="${mineS.length ? 'stopen' : 'stnew'}" data-id="${me.id}" aria-label="${mineS.length ? 'View your story' : 'Add to your story'}"><span class="sring${mineS.length ? '' : ' add'}">${avatar(mp.display_name || mp.username || 'Me', mp.avatar_url)}</span></button>${mineS.length ? '' : '<i class="stplus">+</i>'}<span class="sname">Your story</span>${mineS.length ? '<button type="button" class="stadd" data-act="stnew" aria-label="Add another story">+</button>' : ''}</span>`;
+  box.innerHTML = me1 +
+    withS.map(a => { const n = names[a] || {}; return stRing(a, n.name, n.avatar_url, (n.name || 'Developer').split(' ')[0], unseen(a) ? '' : ' seen'); }).join('') +
+    noS.map(a => { const n = names[a] || {}; return `<button type="button" class="stry" data-act="user" data-id="${a}"><span class="sring seen">${avatar(n.name, n.avatar_url)}</span><span class="sname">${esc((n.name || 'Developer').split(' ')[0])}</span></button>`; }).join('');
+}
+const _vFeedST = vFeed;
+vFeed = async function () { const r = await _vFeedST.apply(this, arguments); try { await renderStories(); } catch { } return r; };
+
+// ---- create
+function stCreate() {
+  if ($('#stc')) return;
+  const d = document.createElement('div'); d.id = 'stc'; d.className = 'stov'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', 'New story');
+  d.innerHTML = `<div class="stbar"><button type="button" class="stx" data-act="stcclose" aria-label="Close">✕</button><b>New story</b><button type="button" class="stshare" data-act="stshare">Share</button></div>
+  <div class="stcanvas" id="stcv" style="background:${ST_BG[0]}"><textarea id="stbody" maxlength="220" placeholder="What are you building today?" aria-label="Story text"></textarea><pre id="stcodeview" hidden></pre></div>
+  <div class="stcodebox" id="stcodebox" hidden><textarea id="stcode" maxlength="600" spellcheck="false" placeholder="Paste a small piece of code (optional, max 600 characters)" aria-label="Story code"></textarea></div>
+  <div class="stsw" role="radiogroup" aria-label="Background">${ST_BG.map((b, i) => `<button type="button" class="swb${i ? '' : ' on'}" data-act="stbg" data-i="${i}" style="background:${b}" aria-label="Background ${i + 1}"></button>`).join('')}<button type="button" class="stcodebtn" data-act="stcodetog">{ } Code</button></div>
+  <div class="stnote">Disappears after 24 hours. Followed people and friends can see it.</div>`;
+  document.body.appendChild(d); d.dataset.bg = '0'; setTimeout(() => $('#stbody')?.focus(), 50);
+}
+let stBusy = false;
+Object.assign(acts, {
+  stnew: () => stCreate(),
+  stcclose: () => $('#stc')?.remove(),
+  stbg: d => { const c = $('#stc'); if (!c) return; c.dataset.bg = d.i; $('#stcv').style.background = ST_BG[+d.i] || ST_BG[0]; c.querySelectorAll('.swb').forEach((b, i) => b.classList.toggle('on', i === +d.i)); },
+  stcodetog: () => { const b = $('#stcodebox'); if (!b) return; b.hidden = !b.hidden; if (!b.hidden) $('#stcode').focus(); },
+  stshare: async () => {
+    if (stBusy) return; const c = $('#stc'); if (!c) return;
+    const body = $('#stbody').value.trim(), code = ($('#stcode')?.value || '').trim();
+    if (!body) return toast('Write something first.');
+    stBusy = true;
+    try {
+      const { error } = await sb.from('stories').insert({ author: me.id, body, code: code || null, bg: +c.dataset.bg || 0 });
+      if (error) throw error; c.remove(); toast('Story shared for 24 hours.'); await renderStories();
+    } catch (e) { fail(e); } finally { stBusy = false; }
+  }
+});
+
+// ---- viewer
+let STV = null;
+function stClose() { if (STV) { clearInterval(STV.t); STV.el.remove(); STV = null; } document.body.style.overflow = ''; renderStories(); }
+async function stOpen(author) {
+  await loadStories();
+  const g = stGroups(); let list = g[author] || []; if (!list.length) { if (author === me.id) return stCreate(); return toast('No story right now.'); }
+  const order = Object.keys(g).filter(a => a !== me.id).sort((a, b) => ((g[b] || []).some(s => !STSEEN.has(s.id))) - ((g[a] || []).some(s => !STSEEN.has(s.id))));
+  const queue = author === me.id ? [me.id] : order.slice(Math.max(0, order.indexOf(author)));
+  const names = await nameMap(Object.keys(g).concat([me.id]));
+  const el = document.createElement('div'); el.className = 'stov stview'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Story');
+  document.body.appendChild(el); document.body.style.overflow = 'hidden';
+  STV = { el, queue, qi: 0, i: 0, t: 0, paused: false, names, g, ms: 0 };
+  stShow();
+}
+function stShow() {
+  const v = STV; if (!v) return; clearInterval(v.t);
+  const a = v.queue[v.qi], list = v.g[a]; let i = v.i;
+  // start at the first unseen story of someone else
+  if (v.first !== a && a !== me.id) { const f = list.findIndex(s => !STSEEN.has(s.id)); i = v.i = f < 0 ? 0 : f; } v.first = a;
+  const s = list[i], n = v.names[a] || {}, own = a === me.id;
+  v.el.innerHTML = `<div class="stprog">${list.map((_, k) => `<span><b style="width:${k < i ? 100 : 0}%"></b></span>`).join('')}</div>
+  <div class="sthead">${avatar(n.name || 'Me', n.avatar_url)}<div><b>${esc(own ? 'Your story' : (n.name || 'Developer'))}</b><small>${ago(s.created_at)}</small></div><button type="button" class="stx" data-act="stclose" aria-label="Close">✕</button></div>
+  <div class="stpage" style="background:${ST_BG[s.bg] || ST_BG[0]}"><div class="sttext">${esc(s.body)}</div>${s.code ? `<pre class="stcode"><code>${esc(s.code)}</code></pre>` : ''}</div>
+  <button type="button" class="stnav l" data-act="stprev" aria-label="Previous"></button><button type="button" class="stnav r" data-act="stnext" aria-label="Next"></button>
+  <div class="stfoot">${own ? `<button type="button" class="stlink" data-act="stviews" data-id="${s.id}">👁 <span id="stvn">Viewers</span></button><button type="button" class="stlink" data-act="stdel" data-id="${s.id}">Delete</button>` : `<button type="button" class="stlink" data-act="stmsg" data-id="${a}">Send message</button>`}</div>`;
+  if (!own && !STSEEN.has(s.id)) { STSEEN.add(s.id); sb.from('story_views').insert({ story_id: s.id, viewer: me.id }).then(() => { }, () => { }); }
+  if (own) sb.from('story_views').select('viewer', { count: 'exact', head: true }).eq('story_id', s.id).then(r => { const e = $('#stvn'); if (e) e.textContent = (r.count || 0) + ' viewed'; }, () => { });
+  const bar = v.el.querySelectorAll('.stprog span b')[i]; v.ms = 0;
+  v.t = setInterval(() => { if (v.paused) return; v.ms += 100; const need = s.code ? 8000 : 5000; if (bar) bar.style.width = Math.min(100, v.ms / need * 100) + '%'; if (v.ms >= need) acts.stnext(); }, 100);
+}
+Object.assign(acts, {
+  stopen: d => stOpen(d.id),
+  stclose: () => stClose(),
+  stnext: () => { const v = STV; if (!v) return; const list = v.g[v.queue[v.qi]]; if (v.i < list.length - 1) { v.i++; return stShow(); } if (v.qi < v.queue.length - 1) { v.qi++; v.i = 0; return stShow(); } stClose(); },
+  stprev: () => { const v = STV; if (!v) return; if (v.i > 0) { v.i--; return stShow(); } if (v.qi > 0) { v.qi--; v.i = 0; v.first = null; return stShow(); } v.i = 0; stShow(); },
+  stmsg: d => { stClose(); go('chat', d.id); },
+  stdel: async d => {
+    if (!confirm('Delete this story?')) return;
+    try { const { error } = await sb.from('stories').delete().eq('id', d.id); if (error) throw error; toast('Story deleted.'); await loadStories(); const v = STV; if (!v) return; const list = STORIES.filter(x => x.author === me.id); if (!list.length) return stClose(); v.g[me.id] = list; v.i = Math.min(v.i, list.length - 1); stShow(); } catch (e) { fail(e); }
+  },
+  stviews: async d => {
+    const v = STV; if (!v) return; v.paused = true;
+    try {
+      const { data } = await sb.from('story_views').select('viewer,seen_at').eq('story_id', d.id).order('seen_at', { ascending: false }).limit(100);
+      const ids = (data || []).map(x => x.viewer), nm = ids.length ? await nameMap(ids) : {};
+      const p = document.createElement('div'); p.className = 'stviewers';
+      p.innerHTML = `<div class="stvh"><b>Viewed by ${ids.length}</b><button type="button" class="stx" data-act="stvclose" aria-label="Close list">✕</button></div>${ids.length ? (data || []).map(x => `<div class="stvr">${avatar((nm[x.viewer] || {}).name, (nm[x.viewer] || {}).avatar_url)}<span>${esc((nm[x.viewer] || {}).name || 'Developer')}</span><small>${ago(x.seen_at)}</small></div>`).join('') : '<div class="empty">No views yet.</div>'}`;
+      v.el.appendChild(p);
+    } catch (e) { fail(e); v.paused = false; }
+  },
+  stvclose: () => { $('.stviewers')?.remove(); if (STV) STV.paused = false; }
+});
+// hold to pause, keyboard
+document.addEventListener('pointerdown', e => { if (STV && e.target.closest('.stpage,.stnav')) STV.paused = true; });
+['pointerup', 'pointercancel'].forEach(t => document.addEventListener(t, () => { if (STV && !$('.stviewers')) STV.paused = false; }));
+document.addEventListener('keydown', e => {
+  if (STV) { if (e.key === 'Escape') stClose(); else if (e.key === 'ArrowRight') acts.stnext(); else if (e.key === 'ArrowLeft') acts.stprev(); }
+  else if (e.key === 'Escape') $('#stc')?.remove();
+});
 
 boot();
