@@ -21,7 +21,7 @@ if(mode==='off')return;
 if(mode==='force'&&iw>520)z=iw/400;else if(touch&&sw>0&&sw<700&&iw>sw*1.25)z=iw/sw;
 if(z>1.05){R.style.zoom=z;R.style.setProperty('--dvh',(ih/z/100)+'px');R.style.setProperty('--vh',(ih/z/100)+'px');R.style.setProperty('--vw',(iw/z/100)+'px');R.setAttribute('data-fit','zoom')}R.classList.toggle('sm',(iw/(z>1.05?z:1))<=700)}catch(e){}}
 fit();addEventListener('resize',fit);addEventListener('orientationchange',function(){setTimeout(fit,250)})})();</script>
-<script>try{var u=JSON.parse(localStorage.getItem('cc_ui2')||'"peacock"');document.documentElement.setAttribute('data-ui',u);document.documentElement.setAttribute('data-bs-theme',(u==='light'||u==='peacock')?'light':'dark')}catch(e){document.documentElement.setAttribute('data-ui','peacock');document.documentElement.setAttribute('data-bs-theme','light')}</script>
+<script>try{var u=JSON.parse(localStorage.getItem('cc_ui3')||'null');if(u!=='light'&&u!=='dark')u=(window.matchMedia&&matchMedia('(prefers-color-scheme: light)').matches)?'light':'dark';document.documentElement.setAttribute('data-ui',u);document.documentElement.setAttribute('data-bs-theme',u)}catch(e){document.documentElement.setAttribute('data-ui','dark');document.documentElement.setAttribute('data-bs-theme','dark')}</script>
 <title>CoderConnect</title>
 <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700&family=Instrument+Serif:ital@0;1&family=Manrope:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -440,20 +440,125 @@ header{flex-wrap:wrap;row-gap:6px}header>div:last-child{margin-left:auto;flex-wr
 [data-ui=peacock] .btn-outline-primary{color:#1F55A8;border-color:#1F55A8}
 [data-ui=peacock] .btn-outline-primary:hover{background:#1F55A8;color:#fff}
 </style>
+<style id="plain">
+/* simple, flat Dark and Light: no background patterns, glows or particles */
+:root{--bg:#0f1115;--s1:#181b22;--s2:#232733;--tx:#eceef4;--mut:#9aa1b2}
+:root[data-ui=light]{--bg:#f5f6f8;--s1:#ffffff;--s2:#eceef2;--tx:#15171c;--mut:#5a6078}
+html[data-ui] body{background:var(--bg)!important;background-image:none!important;color:var(--tx)}
+html[data-ui] body::before,html[data-ui] body::after{display:none!important;content:none!important}
+#fxlight,#fxtex,#fxamb,#fxruler,.ghostmark{display:none!important}
+html[data-ui] :is(.cardx,.fpost,.ccard,.pfc)::after{display:none!important}
+html[data-ui=dark] :is(.cardx,.fpost,.ccard,.nitem){background:var(--s1);border:1px solid rgba(255,255,255,.07);box-shadow:none}
+html[data-ui=light] :is(.cardx,.fpost,.ccard,.nitem){background:var(--s1);border:1px solid rgba(0,0,0,.08);box-shadow:0 1px 2px rgba(0,0,0,.04)}
+html[data-ui] header{background:var(--s1)!important;backdrop-filter:none;border-bottom:1px solid rgba(127,127,127,.18)}
+</style>
+<style id="r14">
+@media (pointer:coarse){.btn:not(.btn-sm):not(.btn-link){min-height:44px}.btn.btn-sm{min-height:36px}}
+#ptr{position:fixed;top:0;left:50%;transform:translate(-50%,-40px);z-index:1050;background:var(--s2);color:var(--tx);padding:7px 16px;border-radius:99px;font-size:.8rem;font-weight:600;opacity:0;pointer-events:none;box-shadow:0 4px 14px rgba(0,0,0,.25);transition:opacity .15s}
+#totop{position:fixed;right:14px;bottom:calc(78px + env(safe-area-inset-bottom));z-index:1040;width:44px;height:44px;border-radius:50%;border:0;background:var(--vio,#7C5CFF);color:#fff;font-size:1.3rem;box-shadow:0 6px 18px rgba(0,0,0,.3)}
+#totop[hidden]{display:none}
+</style>
+<style id="ig">
+/* Instagram-style layout: flat posts, icon actions, stories row, icon-only bar */
+.navl{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+#nav button{position:relative;justify-content:center}
+#nav button svg{width:27px;height:27px;stroke-width:1.7}
+#nav button.on svg,#nav button[aria-current] svg{stroke-width:2.6}
+.stories{display:flex;gap:14px;overflow-x:auto;padding:4px 2px 12px;margin:0 -2px 6px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.stories::-webkit-scrollbar{display:none}
+.stry{flex:none;width:66px;background:none;border:0;padding:0;color:inherit;text-align:center}
+.sring{display:block;position:relative;width:62px;height:62px;margin:0 auto 4px;border-radius:50%;padding:3px;background:conic-gradient(#7C5CFF,#F0529C,#F5A623,#7C5CFF)}
+.sring .av{width:100%;height:100%;border:2px solid var(--bg);box-sizing:border-box}
+.sring.add{background:rgba(127,127,127,.35)}
+.sring.add i{position:absolute;right:-2px;bottom:-2px;width:20px;height:20px;border-radius:50%;background:#7C5CFF;color:#fff;font:700 15px/20px system-ui;font-style:normal;border:2px solid var(--bg)}
+.sname{display:block;font-size:.72rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* posts: no card box, full width, hairline between */
+#home .fpost,.pf .fpost{background:transparent!important;box-shadow:none!important;border-radius:0;border:0;border-bottom:1px solid rgba(127,127,127,.2);padding:12px 0 14px;margin-bottom:0}
+#home .fpost .av{width:36px;height:36px}
+.postimg{width:100%;max-height:none;border-radius:6px;margin:2px 0 4px}
+.pact{display:flex;align-items:center;gap:2px;margin:2px -8px 2px}
+.pact .fact{display:inline-flex;align-items:center;gap:5px;padding:6px 8px;color:inherit;font-size:.88rem}
+.fact .ic{width:25px;height:25px}
+.fact.on .ic{fill:currentColor}.pact .fact.on[data-act=plike]{color:#ed2f5b}.pact .fact.on[data-act=psave]{color:inherit}
+.fpost .fbody{margin:0 0 2px}.fbody .cap{cursor:pointer}
+.vall{display:block;background:none;border:0;padding:2px 0;color:var(--mut);font-size:.85rem}
+.pmore{font-size:1.4rem;line-height:1;padding:4px 10px}
+.pmenu{display:flex;gap:6px;flex-wrap:wrap;margin:-4px 0 8px;padding:6px;border-radius:12px;background:var(--s2)}
+.pmenu[hidden]{display:none}
+/* profile header like a social profile */
+.pfig{text-align:left;padding:14px 16px 6px}
+.pfrow{display:flex;align-items:center;gap:18px;margin-bottom:10px}
+.pfrow .ring{flex:none;width:92px;height:92px;padding:4px;margin:0}.pfrow .ring .pfav{border-width:3px;font-size:1.8rem}.pfrow .ring .score{font-size:.62rem;padding:1px 6px;bottom:-6px}
+.pfrow .pfstats{flex:1;border:0;display:grid;grid-template-columns:repeat(4,1fr)}
+.pfrow .pfstats div{padding:4px 2px;border:0!important}.pfrow .pfstats b{font-size:1.05rem}.pfrow .pfstats span{font-size:.7rem}
+.pfig h1{font-size:1.05rem;margin:2px 0 0;font-weight:700}.pfig .pfbtns{justify-content:flex-start;margin-top:10px}.pfig .pfbtns>*{flex:1}
+.pfcover{height:70px}
+.pfig h1,.pfig .pf-m,.pfig .pf-bio,.pfig .pf-anon{text-align:left;justify-content:flex-start;margin-left:0;margin-right:0}
+</style>
+<style id="ig2">
+.irow{background:transparent!important;box-shadow:none!important;border:0!important;border-bottom:1px solid rgba(127,127,127,.18)!important;border-radius:0!important;padding:10px 0!important;margin:0!important}
+.irow .av{width:48px;height:48px}
+.nitem{display:flex;align-items:center;gap:12px;width:100%;background:transparent!important;border:0!important;border-bottom:1px solid rgba(127,127,127,.15)!important;border-radius:0!important;box-shadow:none!important;padding:10px 4px;color:inherit}
+.nitem .av{flex:none;width:44px;height:44px}.nitem.unread{background:rgba(124,92,255,.10)!important}
+.chathead{display:flex;align-items:center;gap:6px;padding:4px 0 10px;border-bottom:1px solid rgba(127,127,127,.18);margin-bottom:8px}
+.chback{background:none;border:0;color:inherit;font-size:2rem;line-height:1;padding:0 10px 4px}
+.chathead .av{width:38px;height:38px}
+.bub{border-radius:20px;padding:9px 14px;max-width:78%}
+.bub.me{background:linear-gradient(135deg,#7C5CFF,#C24BD6);color:#fff}
+.chform input.form-control{border-radius:99px;padding-left:16px}
+.chform .btn{border-radius:99px}
+.hburst{position:absolute;z-index:5;pointer-events:none;font-size:84px;line-height:1;color:#fff;text-shadow:0 4px 20px rgba(0,0,0,.45);transform:translate(-50%,-50%) scale(0);animation:hb .8s ease-out forwards}
+@keyframes hb{0%{transform:translate(-50%,-50%) scale(0);opacity:1}25%{transform:translate(-50%,-50%) scale(1.15)}60%{transform:translate(-50%,-70%) scale(1);opacity:1}100%{transform:translate(-50%,-110%) scale(1);opacity:0}}
+@media(prefers-reduced-motion:reduce){.hburst{animation-duration:.01ms}}
+</style>
+<style id="ig3">
+.cmrow{display:flex;gap:10px;padding:8px 0;align-items:flex-start}.cmrow .av{flex:none;width:34px;height:34px}.cmbody{min-width:0;overflow-wrap:anywhere}
+.cmdel{padding:0 2px!important;min-height:0!important;font-size:.75rem}
+.cmform{position:sticky;bottom:calc(64px + env(safe-area-inset-bottom));display:flex;align-items:center;gap:10px;padding:10px 0;background:var(--bg);border-top:1px solid rgba(127,127,127,.2);margin-top:10px}
+.cmform .av{flex:none;width:34px;height:34px}.cmform .form-control{border-radius:99px}
+.cmpost{background:none;border:0;color:#7C5CFF;font-weight:700;padding:0 6px}
+.gav{flex:none;width:48px;height:48px;background:hsl(var(--h) 60% 45%);color:#fff;display:grid;place-items:center;font-weight:700;font-size:1.2rem;border-radius:50%}
+#app .fpost .vall{display:block}
+</style>
+<style id="ig4">
+.gtog{display:inline-flex;gap:2px}.gtog button{background:none;border:0;color:var(--mut);font-size:1.15rem;padding:2px 10px;border-radius:8px}.gtog button.on{color:var(--tx);box-shadow:inset 0 -2px 0 currentColor;border-radius:0}
+html.pgrid #pfposts{display:grid;grid-template-columns:repeat(3,1fr);gap:3px}
+html.pgrid #pfposts .fpost{position:relative;aspect-ratio:1;overflow:hidden;padding:0!important;border:0!important;background:var(--s2)!important;cursor:pointer}
+html.pgrid #pfposts .fpost :is(.phead,.pmenu,.pact,.vall,.codewrap){display:none!important}
+html.pgrid #pfposts .fpost .postimg{width:100%;height:100%;object-fit:cover;margin:0;border-radius:0}
+html.pgrid #pfposts .fpost:has(.postimg) .fbody{display:none}
+html.pgrid #pfposts .fpost .fbody{padding:8px;font-size:.72rem;line-height:1.25;overflow:hidden;max-height:100%}
+</style>
+<style id="ig5">
+.edphoto{display:flex;flex-direction:column;align-items:center;gap:6px;margin:6px 0 18px}
+.edphoto .avbig{width:96px;height:96px}
+.edchange{background:none;border:0;color:#7C5CFF;font-weight:700;font-size:.95rem;cursor:pointer;padding:2px 8px}
+.edmore{margin:6px 0 4px;border-top:1px solid rgba(127,127,127,.2);padding-top:10px}
+.edmore>summary{cursor:pointer;font-weight:700;padding:8px 0;list-style:none}.edmore>summary::-webkit-details-marker{display:none}
+.edmore>summary:before{content:"›";display:inline-block;margin-right:8px;transition:transform .2s}.edmore[open]>summary:before{transform:rotate(90deg)}
+.edsave{position:sticky;bottom:calc(64px + env(safe-area-inset-bottom));padding:10px 0;background:var(--bg);margin-top:8px}
+</style>
+<style id="ig6">
+.pgmore{position:relative;display:inline-block}.pgmore>summary{list-style:none;cursor:pointer}.pgmore>summary::-webkit-details-marker{display:none}
+.pgmorebox{position:absolute;z-index:30;left:0;top:calc(100% + 6px);min-width:220px;display:flex;flex-wrap:wrap;gap:6px;padding:10px;border-radius:14px;background:var(--s2);box-shadow:0 12px 30px rgba(0,0,0,.35)}
+.pgmorebox .btn{flex:1 1 40%}
+[data-pgtitle]{border-radius:99px;padding-left:16px}
+.tbar.tbar1,:root.sm .tbar.tbar1{overflow:visible!important;flex-wrap:wrap!important}
+</style>
 </head>
 <body>
 <button class="skip" type="button" onclick="document.getElementById('app').focus()">Skip to content</button>
 <header class="d-flex justify-content-between align-items-center">
   <div class="brand">Coder<span>Connect</span></div>
-  <div class="d-flex align-items-center gap-1"><button id="bellbtn" class="btn btn-sm btn-outline-primary position-relative" data-act="bell" aria-label="Notifications" title="Notifications"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg><span id="bellbadge" class="bellbadge" hidden></span></button><button id="instbtn" class="btn btn-sm btn-primary d-none" data-act="install" aria-label="Install the app">Install app</button><button id="cmdbtn" class="btn btn-sm btn-outline-primary" data-act="cmd" aria-label="Open commands">Commands</button><button class="btn btn-sm btn-outline-primary" data-act="theme" aria-label="Switch theme">Theme</button><button id="out" class="btn btn-sm btn-outline-primary d-none" data-act="logout">Sign out</button><button id="menubtn" class="btn btn-sm btn-outline-primary" data-act="menu" aria-label="Menu" title="Menu"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button></div>
+  <div class="d-flex align-items-center gap-1"><button id="newbtn" class="btn btn-sm btn-outline-primary" data-act="create" aria-label="Create" title="Create"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><button id="srchbtn" class="btn btn-sm btn-outline-primary" data-act="search" aria-label="Search" title="Search"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.500-3.500"/></svg></button><button id="bellbtn" class="btn btn-sm btn-outline-primary position-relative" data-act="bell" aria-label="Notifications" title="Notifications"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg><span id="bellbadge" class="bellbadge" hidden></span></button><button id="instbtn" class="btn btn-sm btn-primary d-none" data-act="install" aria-label="Install the app">Install app</button><button id="cmdbtn" class="btn btn-sm btn-outline-primary" data-act="cmd" aria-label="Open commands">Commands</button><button class="btn btn-sm btn-outline-primary" data-act="theme" aria-label="Switch theme">Theme</button><button id="out" class="btn btn-sm btn-outline-primary d-none" data-act="logout">Sign out</button><button id="menubtn" class="btn btn-sm btn-outline-primary" data-act="menu" aria-label="Menu" title="Menu"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button></div>
 </header>
 <main id="app"></main>
 <nav class="bottom d-none" id="nav">
-  <button data-act="nav" data-v="discover"><svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg>Home</button>
-  <button data-act="nav" data-v="friends"><svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.5-4 3-6 6.5-6s6 2 6.5 6M16 4.5a3.5 3.5 0 0 1 0 7M18 14c2 .6 3.300 2.600 3.500 6"/></svg>Friends</button>
-  <button data-act="nav" data-v="play"><svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></svg>Playground</button>
-  <button data-act="nav" data-v="communities"><svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg>Groups</button>
-  <button data-act="nav" data-v="profile"><svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 4-7 8-7s7 2 8 7"/></svg>Profile</button>
+  <button data-act="nav" data-v="discover" aria-label="Home" title="Home"><svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg><span class="navl">Home</span></button>
+  <button data-act="nav" data-v="friends" aria-label="Friends" title="Friends"><svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.5-4 3-6 6.5-6s6 2 6.5 6M16 4.5a3.5 3.5 0 0 1 0 7M18 14c2 .6 3.300 2.600 3.500 6"/></svg><span class="navl">Friends</span></button>
+  <button data-act="nav" data-v="play" aria-label="Playground" title="Playground"><svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></svg><span class="navl">Playground</span></button>
+  <button data-act="nav" data-v="communities" aria-label="Groups" title="Groups"><svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg><span class="navl">Groups</span></button>
+  <button data-act="nav" data-v="profile" aria-label="Profile" title="Profile"><svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 4-7 8-7s7 2 8 7"/></svg><span class="navl">Profile</span></button>
 </nav>
 <div class="modal fade" id="legal" tabindex="-1" aria-labelledby="legalT" aria-hidden="true"><div class="modal-dialog modal-dialog-scrollable modal-dialog-centered"><div class="modal-content"><div class="modal-header"><h5 class="modal-title" id="legalT"></h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div><div class="modal-body" id="legalB"></div></div></div></div>
 <div class="toast-container position-fixed bottom-0 start-50 translate-middle-x mb-5 pb-4" style="z-index:2000">
