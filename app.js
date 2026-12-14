@@ -816,7 +816,7 @@ async function adjustAvatar(file) {
 // =====================================================================
 // Round 4 (part 1): scale fixes, thumbnails, code posts, chat paging, code reviews. Needs round4.sql.
 // =====================================================================
-const APP_VERSION = '2026-12-14.2';
+const APP_VERSION = '2026-12-14.8';
 const PAGE = 15;
 let commTab = 'groups', LP = { n: 0, last: null }, chatMore = false;
 const CODE = {};                       // post id -> { lang, code }, used by Run / Fork / Copy
@@ -1425,6 +1425,7 @@ function colJoin(room, host) {
   ch.on('broadcast', { event: 'edit' }, ({ payload }) => colRecv(payload))
     .on('broadcast', { event: 'state' }, ({ payload }) => colAdopt(payload))
     .on('broadcast', { event: 'say' }, ({ payload }) => { if (payload && typeof payload.t === 'string') { COL.log.push({ n: String(payload.n || 'Developer').slice(0, 40), t: payload.t.slice(0, 200), me: false }); COL.log = COL.log.slice(-40); colChatRender(); if ($('#pgcollab')?.hidden) toast(String(payload.n || 'Friend').slice(0, 40) + ': ' + payload.t.slice(0, 60)); } })
+    .on('broadcast', { event: 'cur' }, ({ payload }) => colCur(payload))
     .on('broadcast', { event: 'need' }, () => colState(false))
     .on('broadcast', { event: 'sync' }, ({ payload }) => colCheck(payload))
     .on('presence', { event: 'sync' }, () => { COL.peers = ch.presenceState(); colPanel(); })
@@ -1433,7 +1434,7 @@ function colJoin(room, host) {
   COL.iv = setInterval(() => { if (COL.ch && Date.now() - COL.last > 1500) { const f = colFiles(); COL.ch.send({ type: 'broadcast', event: 'sync', payload: { id: me.id, h: { html: colHash(f.html), css: colHash(f.css), js: colHash(f.js) } } }); } }, 5000);
   colPanel();
 }
-function colLeave(quiet) { COL.log = []; const pc = $('#pgcollab'); if (pc) pc.dataset.room = ''; clearInterval(COL.iv); if (COL.ch) sb.removeChannel(COL.ch); COL.ch = null; COL.room = null; COL.peers = {}; if (!quiet) { toast('Left the live session'); colPanel(); history.replaceState(null, '', location.pathname); } }
+function colLeave(quiet) { COL.log = []; const pc = $('#pgcollab'); if (pc) pc.dataset.room = ''; clearInterval(COL.iv); if (COL.ch) sb.removeChannel(COL.ch); COL.ch = null; COL.room = null; COL.peers = {}; COL.cur = {}; $('#colstrip')?.remove(); if (!quiet) { toast('Left the live session'); colPanel(); history.replaceState(null, '', location.pathname); } }
 function colSend(k) {
   if (!COL.ch) return; COL.last = Date.now(); clearTimeout(COL.timers[k]);
   COL.timers[k] = setTimeout(() => {
@@ -2188,7 +2189,7 @@ addEventListener('popstate', e => {
 
 // Menu sheet (phones show one ⋯ button instead of three text buttons)
 function openMenu() {
-  const items = [[window.fxSoundOn?.() ? '🔊 Sound: on (tap to mute)' : '🔇 Sound: off (tap to turn on)', () => toast(window.fxToggleSound?.() ? 'Sound on' : 'Sound off')], ['Notifications', () => openNotifs()], ['Commands and search', () => openCmd()], ['Developer tools', () => { PG.s = 'tools'; go('play'); }], ['Switch theme', () => acts.theme?.({})], ['Install app', () => installApp()],
+  const items = [['⚙️ Settings', () => openSettings()], [window.fxSoundOn?.() ? '🔊 Sound: on (tap to mute)' : '🔇 Sound: off (tap to turn on)', () => toast(window.fxToggleSound?.() ? 'Sound on' : 'Sound off')], ['Notifications', () => openNotifs()], ['Commands and search', () => openCmd()], ['Developer tools', () => { PG.s = 'tools'; go('play'); }], ['Switch theme', () => acts.theme?.({})], ['Install app', () => installApp()],
     ...(ADMIN ? [['Owner dashboard', () => openAdmin()]] : []), ['Blocked people', () => openBlocked()], ['Check for updates (v' + APP_VERSION + ')', () => checkVersion(true)], ['Keyboard shortcuts', () => showShortcuts()], ['Sign out', () => acts.logout?.({})]];
   $('#legalT').textContent = 'Menu';
   const box = $('#legalB'); box.innerHTML = items.map(([n], i) => `<button type="button" class="menuitem" data-mi="${i}">${esc(n)}</button>`).join('');
@@ -2425,6 +2426,7 @@ function openCreate() {
   const items = [
     ['✍️  New post', focusComposer],
     ['💻  Share a code snippet', () => { focusComposer(); setTimeout(() => { const b = $('#codebox'); if (b && b.hidden) acts.ptogcode(); }, 1000); }],
+    ['📊  Poll', () => acts.pollnew()],
     ['🧪  New project in the Playground', () => { PG.s = 'ed'; go('play'); }],
     ['🔍  Ask for a code review', () => { commTab = 'reviews'; go('communities'); }],
     ['👥  Start a group', () => { commTab = 'groups'; go('communities'); setTimeout(() => $('[data-form=newcomm] [name=name]')?.focus(), 700); }],
@@ -2449,8 +2451,8 @@ document.addEventListener('contextmenu', e => {
     const items = [...(text ? [['Copy message', async () => { try { await navigator.clipboard.writeText(text); toast('Copied'); } catch { toast('Could not copy'); } }]] : []),
       ...(mine ? [['Delete message', () => acts.delmsg({ id, path: img?.dataset.full || '' })]] : [['Report message', () => acts.report({ id })]])];
     $('#legalT').textContent = 'Message'; const box = $('#legalB');
-    box.innerHTML = items.map(([n], i) => `<button type="button" class="menuitem" data-mi="${i}">${esc(n)}</button>`).join('');
-    box.onclick = ev => { const x = ev.target.closest('[data-mi]'); if (!x) return; box.onclick = null; try { bootstrap.Modal.getOrCreateInstance($('#legal')).hide(); } catch { } setTimeout(items[+x.dataset.mi][1], 250); };
+    box.innerHTML = `<div class="rxrow">${['❤️', '😂', '👍', '😮', '😢', '🔥'].map(e => `<button type="button" class="rxb" data-rx="${e}" aria-label="React ${e}">${e}</button>`).join('')}</div>` + items.map(([n], i) => `<button type="button" class="menuitem" data-mi="${i}">${esc(n)}</button>`).join('');
+    box.onclick = ev => { const r = ev.target.closest('[data-rx]'); if (r) { box.onclick = null; try { bootstrap.Modal.getOrCreateInstance($('#legal')).hide(); } catch { } return acts.rxset({ mid: id, e: r.dataset.rx }); } const x = ev.target.closest('[data-mi]'); if (!x) return; box.onclick = null; try { bootstrap.Modal.getOrCreateInstance($('#legal')).hide(); } catch { } setTimeout(items[+x.dataset.mi][1], 250); };
     bootstrap.Modal.getOrCreateInstance($('#legal')).show(); return;
   }
   if (!getSelection()?.toString()) e.preventDefault();      // no "Back / Forward / Reload / Print" page menu inside the app
@@ -2527,8 +2529,9 @@ let STORIES = [];   // visible, unexpired stories (oldest first)
 let STSEEN = new Set();
 async function loadStories() {
   try {
-    const { data, error } = await sb.from('stories').select('id,author,body,code,bg,created_at').order('created_at', { ascending: true }).limit(200);
-    if (error) throw error; STORIES = data || [];
+    let r = await sb.from('stories').select('id,author,body,code,bg,created_at,audience').order('created_at', { ascending: true }).limit(200);
+    if (r.error) r = await sb.from('stories').select('id,author,body,code,bg,created_at').order('created_at', { ascending: true }).limit(200);
+    if (r.error) throw r.error; STORIES = r.data || [];
     if (STORIES.length) { const { data: v } = await sb.from('story_views').select('story_id').eq('viewer', me.id).in('story_id', STORIES.map(x => x.id)); STSEEN = new Set((v || []).map(x => x.story_id)); } else STSEEN = new Set();
   } catch { STORIES = []; }
 }
@@ -2552,6 +2555,10 @@ async function renderStories() {
   box.innerHTML = me1 +
     withS.map(a => { const n = names[a] || {}; return stRing(a, n.name, n.avatar_url, (n.name || 'Developer').split(' ')[0], unseen(a) ? '' : ' seen'); }).join('') +
     noS.map(a => { const n = names[a] || {}; return `<button type="button" class="stry" data-act="user" data-id="${a}"><span class="sring seen">${avatar(n.name, n.avatar_url)}</span><span class="sname">${esc((n.name || 'Developer').split(' ')[0])}</span></button>`; }).join('');
+  Object.keys(g).forEach(a => {
+    if (!g[a].some(x => x.audience === 'close' && (a === me.id || !STSEEN.has(x.id)))) return;
+    const r = a === me.id ? box.querySelector('.stry.me .sring') : box.querySelector(`.stry[data-id="${a}"] .sring`); r?.classList.add('cf');
+  });
 }
 const _vFeedST = vFeed;
 vFeed = async function () { const r = await _vFeedST.apply(this, arguments); try { await renderStories(); } catch { } return r; };
@@ -2564,7 +2571,7 @@ function stCreate() {
   <div class="stcanvas" id="stcv" style="background:${ST_BG[0]}"><textarea id="stbody" maxlength="220" placeholder="What are you building today?" aria-label="Story text"></textarea><pre id="stcodeview" hidden></pre></div>
   <div class="stcodebox" id="stcodebox" hidden><textarea id="stcode" maxlength="600" spellcheck="false" placeholder="Paste a small piece of code (optional, max 600 characters)" aria-label="Story code"></textarea></div>
   <div class="stsw" role="radiogroup" aria-label="Background">${ST_BG.map((b, i) => `<button type="button" class="swb${i ? '' : ' on'}" data-act="stbg" data-i="${i}" style="background:${b}" aria-label="Background ${i + 1}"></button>`).join('')}<button type="button" class="stcodebtn" data-act="stcodetog">{ } Code</button></div>
-  <div class="stnote">Disappears after 24 hours. Followed people and friends can see it.</div>`;
+  <div class="stcfrow"><button type="button" class="stcodebtn" id="stcfb" data-act="stcf">Audience: Everyone I follow + friends</button><button type="button" class="stcodebtn" data-act="cflist">💚 Close friends</button></div><div class="stnote">Disappears after 24 hours.</div>`;
   document.body.appendChild(d); d.dataset.bg = '0'; setTimeout(() => $('#stbody')?.focus(), 50);
 }
 let stBusy = false;
@@ -2579,8 +2586,8 @@ Object.assign(acts, {
     if (!body) return toast('Write something first.');
     stBusy = true;
     try {
-      const { error } = await sb.from('stories').insert({ author: me.id, body, code: code || null, bg: +c.dataset.bg || 0 });
-      if (error) throw error; c.remove(); toast('Story shared for 24 hours.'); await renderStories();
+      const { error } = await sb.from('stories').insert({ author: me.id, body, code: code || null, bg: +c.dataset.bg || 0, audience: c.dataset.aud === 'close' ? 'close' : 'all' });
+      if (error) throw error; c.remove(); try { localStorage.setItem('cc_story_ok', '1'); } catch { } toast(c.dataset.aud === 'close' ? 'Shared with your close friends for 24 hours.' : 'Story shared for 24 hours.'); await renderStories();
     } catch (e) { fail(e); } finally { stBusy = false; }
   }
 });
@@ -2609,7 +2616,7 @@ function stShow() {
   <div class="sthead">${avatar(n.name || 'Me', n.avatar_url)}<div><b>${esc(own ? 'Your story' : (n.name || 'Developer'))}</b><small>${ago(s.created_at)}</small></div><button type="button" class="stx" data-act="stclose" aria-label="Close">✕</button></div>
   <div class="stpage" style="background:${ST_BG[s.bg] || ST_BG[0]}"><div class="sttext">${esc(s.body)}</div>${s.code ? `<pre class="stcode"><code>${esc(s.code)}</code></pre>` : ''}</div>
   <button type="button" class="stnav l" data-act="stprev" aria-label="Previous"></button><button type="button" class="stnav r" data-act="stnext" aria-label="Next"></button>
-  <div class="stfoot">${own ? `<button type="button" class="stlink" data-act="stviews" data-id="${s.id}">👁 <span id="stvn">Viewers</span></button><button type="button" class="stlink" data-act="stdel" data-id="${s.id}">Delete</button>` : `<button type="button" class="stlink" data-act="stmsg" data-id="${a}">Send message</button>`}</div>`;
+  <div class="stfoot">${own ? `<button type="button" class="stlink" data-act="stviews" data-id="${s.id}">👁 <span id="stvn">Viewers</span></button><button type="button" class="stlink" data-act="stdel" data-id="${s.id}">Delete</button>` : `<div class="strx">${['❤️', '🔥', '😂', '👏', '😮'].map(e => `<button type="button" class="strb" data-act="strx" data-e="${e}" data-id="${a}" data-sid="${s.id}" aria-label="React ${e}">${e}</button>`).join('')}</div><form class="strep" data-form="strep" data-id="${a}" data-sid="${s.id}"><input name="t" maxlength="300" placeholder="Reply to ${esc((n.name || 'Developer').split(' ')[0])}…" autocomplete="off" aria-label="Reply to story"><button class="stlink">Send</button></form>`}</div>`;
   if (!own && !STSEEN.has(s.id)) { STSEEN.add(s.id); sb.from('story_views').insert({ story_id: s.id, viewer: me.id }).then(() => { }, () => { }); }
   if (own) sb.from('story_views').select('viewer', { count: 'exact', head: true }).eq('story_id', s.id).then(r => { const e = $('#stvn'); if (e) e.textContent = (r.count || 0) + ' viewed'; }, () => { });
   const bar = v.el.querySelectorAll('.stprog span b')[i]; v.ms = 0;
@@ -2644,5 +2651,351 @@ document.addEventListener('keydown', e => {
   if (STV) { if (e.key === 'Escape') stClose(); else if (e.key === 'ArrowRight') acts.stnext(); else if (e.key === 'ArrowLeft') acts.stprev(); }
   else if (e.key === 'Escape') $('#stc')?.remove();
 });
+
+
+// =====================================================================
+// Round 22: story reactions + replies, Close Friends, Liked by, trending tags, Saved shortcut, live cursors, server streak + badges. Needs round12.sql
+// =====================================================================
+// ---- story reactions and replies (they arrive as a message in the author's inbox)
+async function stSendDM(author, sid, text) {
+  const st = STORIES.find(x => x.id === sid), q = st ? ' "' + st.body.replace(/\s+/g, ' ').slice(0, 40) + '"' : '';
+  const { error } = await sb.from('messages').insert({ sender: me.id, recipient: author, body: text.replace('{q}', q) });
+  if (error) { if (/contact|friend/i.test(error.message || '')) toast('Only friends can reply to stories.'); else fail(error, 'Reply not sent'); return false; }
+  return true;
+}
+Object.assign(acts, {
+  strx: async d => { if (await stSendDM(d.id, d.sid, d.e + ' Reacted to your story{q}')) { toast('Sent ' + d.e); try { navigator.vibrate?.(10); } catch { } } }
+});
+Object.assign(forms, {
+  strep: async f => { const t = f.t.value.trim(); if (!t) return; if (await stSendDM(f.dataset.id, f.dataset.sid, '↩ Replied to your story{q}: ' + t)) { f.reset(); toast('Reply sent'); } }
+});
+document.addEventListener('focusin', e => { if (STV && e.target.closest('.strep')) STV.paused = true; });
+document.addEventListener('focusout', e => { if (STV && e.target.closest('.strep') && !$('.stviewers')) STV.paused = false; });
+
+// ---- Close Friends
+Object.assign(acts, {
+  stcf: () => { const c = $('#stc'); if (!c) return; const on = c.dataset.aud !== 'close'; c.dataset.aud = on ? 'close' : 'all'; const b = $('#stcfb'); b.textContent = on ? '💚 Audience: Close friends only' : 'Audience: Everyone I follow + friends'; b.classList.toggle('cfon', on); },
+  cflist: async () => {
+    if ($('#cfl')) return;
+    const el = document.createElement('div'); el.id = 'cfl'; el.className = 'stov cflist'; el.style.zIndex = 2100; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Close friends');
+    el.innerHTML = '<div class="stbar"><button type="button" class="stx" data-act="cfclose" aria-label="Close">✕</button><b>Close friends</b><span style="width:40px"></span></div><div class="cfbody"><div class="small" style="opacity:.7">Loading…</div></div>';
+    document.body.appendChild(el);
+    try {
+      const [fr, fo, cf] = await Promise.all([
+        sb.from('friendships').select('requester,addressee').eq('status', 'accepted').or(`requester.eq.${me.id},addressee.eq.${me.id}`).limit(300),
+        sb.from('follows').select('followee').eq('follower', me.id).limit(300),
+        sb.from('close_friends').select('friend').limit(500)]);
+      if (cf.error) throw cf.error;
+      const ids = [...new Set([...(fr.data || []).map(f => f.requester === me.id ? f.addressee : f.requester), ...(fo.data || []).map(x => x.followee)])];
+      const on = new Set((cf.data || []).map(x => x.friend)), nm = ids.length ? await nameMap(ids) : {};
+      el.querySelector('.cfbody').innerHTML = (ids.length ? `<div class="small" style="opacity:.7;margin-bottom:6px">Only these people see stories you mark "Close friends only". They are not told about this list.</div>` + ids.map(id => { const n = nm[id] || {}; return `<div class="stvr">${avatar(n.name, n.avatar_url)}<span>${esc(n.name || 'Developer')}</span><button type="button" class="stlink cfb ${on.has(id) ? 'on' : ''}" data-act="cftog" data-id="${id}" data-on="${on.has(id) ? 1 : 0}">${on.has(id) ? '💚 Added' : 'Add'}</button></div>`; }).join('') : '<div class="empty">Follow people or make friends first, then add them here.</div>');
+    } catch (e) { fail(e); el.remove(); }
+  },
+  cfclose: () => $('#cfl')?.remove(),
+  cftog: async d => {
+    const on = d.on === '1', r = on ? await sb.from('close_friends').delete().eq('friend', d.id) : await sb.from('close_friends').insert({ owner: me.id, friend: d.id });
+    if (r.error) return fail(r.error);
+    if (!on) try { localStorage.setItem('cc_cf', '1'); } catch { }
+    const b = document.querySelector(`#cfl [data-act=cftog][data-id="${CSS.escape(d.id)}"]`); if (b) { b.dataset.on = on ? 0 : 1; b.classList.toggle('on', !on); b.textContent = on ? 'Add' : '💚 Added'; }
+  }
+});
+
+// ---- "Liked by" under posts
+const _postCardLB = postCard;
+postCard = function (p) {
+  const h = _postCardLB.apply(this, arguments); if (!p || !(p.likes > 0)) return h;
+  const t = `<button type="button" class="likedby" data-act="likers" data-id="${p.id}">${p.likes} ${p.likes === 1 ? 'like' : 'likes'}</button>`;
+  return h.includes('<div class="fbody">') ? h.replace('<div class="fbody">', t + '<div class="fbody">') : h.replace(/<\/div>$/, t + '</div>');
+};
+let LBBUSY = false;
+async function fillLikedBy(root) {
+  if (LBBUSY) return; const els = [...(root || document).querySelectorAll('.likedby:not([data-f])')]; if (!els.length) return; LBBUSY = true;
+  try {
+    els.forEach(e => e.dataset.f = '1');
+    const ids = [...new Set(els.map(e => e.dataset.id))];
+    const { data } = await sb.from('feed_likes').select('post_id,user_id').in('post_id', ids).limit(800);
+    const by = {}; (data || []).forEach(x => (by[x.post_id] = by[x.post_id] || []).push(x.user_id));
+    const pick = {}; ids.forEach(i => { const l = by[i] || []; pick[i] = l.find(u => u !== me.id) || null; });
+    const nm = await nameMap(Object.values(pick).filter(Boolean));
+    els.forEach(e => {
+      const id = e.dataset.id, n = +(e.closest('.fpost')?.querySelector('[data-act=plike] span')?.textContent || 0), l = by[id] || [], mine = l.includes(me.id), o = pick[id];
+      if (!n) { e.hidden = true; return; } e.hidden = false;
+      if (o && nm[o]) { const rest = n - 1; e.innerHTML = 'Liked by <b>' + esc((nm[o].name || 'Developer').split(' ')[0]) + '</b>' + (rest > 0 ? ' and <b>' + rest + ' other' + (rest === 1 ? '' : 's') + '</b>' : ''); }
+      else if (mine && n === 1) e.innerHTML = 'Liked by <b>you</b>'; else e.textContent = n + (n === 1 ? ' like' : ' likes');
+    });
+  } catch { } finally { LBBUSY = false; }
+}
+Object.assign(acts, {
+  likers: async d => {
+    const { data, error } = await sb.from('feed_likes').select('user_id').eq('post_id', d.id).limit(200); if (error) return fail(error);
+    const ids = (data || []).map(x => x.user_id), nm = ids.length ? await nameMap(ids) : {};
+    $('#legalT').textContent = 'Likes';
+    $('#legalB').innerHTML = ids.length ? ids.map(id => { const n = nm[id] || {}; return `<div class="d-flex align-items-center gap-2 py-2" role="button" data-act="user" data-id="${id}" data-bs-dismiss="modal">${avatar(n.name, n.avatar_url)}<b>${esc(n.name || 'Developer')}</b></div>`; }).join('') : '<div class="empty">No likes yet.</div>';
+    bootstrap.Modal.getOrCreateInstance($('#legal')).show();
+  }
+});
+const _plikeLB = acts.plike;
+acts.plike = async function (d) { await _plikeLB.apply(this, arguments); document.querySelectorAll(`.likedby[data-id="${CSS.escape(d.id)}"]`).forEach(e => { delete e.dataset.f; }); setTimeout(() => fillLikedBy(), 50); };
+
+// ---- trending tags row (from the latest posts)
+let TREND = { t: 0, tags: [] };
+async function renderTrend() {
+  if (view !== 'discover' || feedMode !== 'all' || feedTag || $('#trend') || !$('#feed')) return;
+  if (Date.now() - TREND.t > 300000) {
+    try {
+      const { data } = await sb.from('feed').select('body').order('created_at', { ascending: false }).limit(150), c = {};
+      (data || []).forEach(p => new Set(((p.body || '').match(/#[A-Za-z0-9_]{2,30}/g) || []).map(x => x.slice(1).toLowerCase())).forEach(t => { c[t] = (c[t] || 0) + 1; }));
+      TREND = { t: Date.now(), tags: Object.entries(c).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 8) };
+    } catch { return; }
+  }
+  if (!TREND.tags.length || $('#trend') || !$('#feed')) return;
+  const el = document.createElement('div'); el.id = 'trend'; el.className = 'trend'; el.setAttribute('aria-label', 'Trending tags');
+  el.innerHTML = '<span class="trl">🔥 Trending</span>' + TREND.tags.map(([t, n]) => `<button type="button" class="trc" data-act="htag" data-t="${esc(t)}">#${esc(t)} <small>${n}</small></button>`).join('');
+  $('#feed').before(el);
+}
+
+// ---- server streak + new badges
+const SRV = { cur: 0, best: 0, t: 0 };
+async function refreshSrv(force) {
+  if (!me || (!force && Date.now() - SRV.t < 600000)) return; SRV.t = Date.now();
+  try { const { data, error } = await sb.rpc('code_streak', { u: me.id }); if (!error && data) { const r = Array.isArray(data) ? data[0] : data; if (r) { SRV.cur = +r.cur || 0; SRV.best = +r.best || 0; } } } catch { }
+}
+const _streakInfoSV = streakInfo;
+streakInfo = function () { const s = _streakInfoSV.apply(this, arguments); return { n: Math.max(s.n, SRV.cur), best: Math.max(s.best, SRV.best), today: s.today }; };
+BADGES.push(['Storyteller', '📖', 'Share a story', () => { try { return !!localStorage.getItem('cc_story_ok'); } catch { return false; } }],
+  ['3-day streak', '⚡', 'Be active 3 days in a row', () => streakInfo().best >= 3],
+  ['30-day streak', '🏅', 'Be active 30 days in a row', () => streakInfo().best >= 30],
+  ['Close circle', '💚', 'Add a close friend', () => { try { return !!localStorage.getItem('cc_cf'); } catch { return false; } }]);
+async function streakPill() {
+  if (view !== 'profile' && view !== 'user') return; const st = $('.pfstats'); if (!st || $('.pfstreak')) return;
+  const id = st.querySelector('[data-act=folist]')?.dataset.id; if (!id) return;
+  const el = document.createElement('div'); el.className = 'pfstreak'; el.hidden = true; st.after(el);
+  try { const { data } = await sb.rpc('code_streak', { u: id }); const r = Array.isArray(data) ? data[0] : data; if (id === me.id && r) { SRV.cur = +r.cur || SRV.cur; SRV.best = +r.best || SRV.best; } if (r && (+r.cur > 0 || +r.best > 0)) { el.hidden = false; el.innerHTML = `🔥 <b>${+r.cur}-day</b> streak <span>· best ${+r.best}</span>`; } } catch { }
+}
+function savedPill() { if (view !== 'profile') return; const b = $('.pfbtns'); if (!b || b.querySelector('[data-act=savedgo]')) return; b.insertAdjacentHTML('beforeend', '<button class="pill" data-act="savedgo">🔖 Saved</button>'); }
+acts.savedgo = () => { homeTab = 'feed'; feedMode = 'saved'; feedTag = ''; go('discover'); };
+
+// ---- live session: see where each friend is typing
+const _cursorSend = { t: 0, last: '' };
+function colSendCur(ev) {
+  const ta = ev.target.closest?.('[data-pgcode]'); if (!ta || !COL.ch) return;
+  const l = ta.value.slice(0, ta.selectionStart).split('\n').length, key = ta.dataset.pgcode + ':' + l; if (key === _cursorSend.last) return;
+  clearTimeout(_cursorSend.t); _cursorSend.t = setTimeout(() => { _cursorSend.last = key; COL.ch?.send({ type: 'broadcast', event: 'cur', payload: { id: me.id, n: colName(), k: ta.dataset.pgcode, l } }); }, 250);
+}
+['keyup', 'click', 'focusin'].forEach(t => document.addEventListener(t, colSendCur));
+function colCur(p) {
+  if (!p || typeof p.id !== 'string' || !['html', 'css', 'js'].includes(p.k)) return;
+  COL.cur = COL.cur || {}; COL.cur[p.id] = { n: String(p.n || 'Developer').slice(0, 30), k: p.k, l: Math.max(1, Math.min(99999, +p.l || 1)), t: Date.now() }; colStrip();
+}
+function colStrip() {
+  const ed = $('#pged'); if (!ed) return; let s = $('#colstrip');
+  const act = Object.entries(COL.cur || {}).filter(([, v]) => Date.now() - v.t < 8000);
+  if (!act.length) { s?.remove(); return; }
+  if (!s) { s = document.createElement('div'); s.id = 'colstrip'; s.className = 'colstrip'; ed.before(s); }
+  s.innerHTML = act.map(([, v]) => `<span><i></i>${esc(v.n)} · ${({ html: 'HTML', css: 'CSS', js: 'JS' })[v.k]} line ${v.l}</span>`).join('');
+  clearTimeout(colStrip.t); colStrip.t = setTimeout(colStrip, 8200);
+}
+
+// one watcher adds the bits that appear after a page is drawn
+let _r22 = 0;
+new MutationObserver(() => { clearTimeout(_r22); _r22 = setTimeout(() => { try { fillLikedBy(); renderTrend(); streakPill(); savedPill(); } catch { } }, 120); }).observe(document.getElementById('app'), { childList: true, subtree: true });
+setTimeout(() => refreshSrv(), 1500);
+
+
+// =====================================================================
+// Round 23: chat reactions (long-press or double-tap a message) + live "typing…". Needs round13.sql for saved reactions
+// =====================================================================
+const RX = {};            // message id -> { userId: emoji }
+let CHX = null;           // live chat channel { ch, peer }
+function rxPaint(mid) {
+  const b = document.querySelector(`.bub[data-mid="${CSS.escape(String(mid))}"]`); if (!b) return;
+  b.querySelector('.rx')?.remove(); const m = RX[mid] || {}, vals = Object.values(m); if (!vals.length) return;
+  const cnt = {}; vals.forEach(e => { cnt[e] = (cnt[e] || 0) + 1; });
+  const mine = m[me.id];
+  b.insertAdjacentHTML('beforeend', `<span class="rx" data-act="rxtap" data-mid="${esc(String(mid))}" role="button" aria-label="Reactions">${Object.entries(cnt).map(([e, n]) => e + (n > 1 ? ' ' + n : '')).join(' ')}</span>`);
+  if (mine) b.querySelector('.rx').classList.add('mine');
+}
+async function rxLoad() {
+  const ids = [...document.querySelectorAll('#chat .bub[data-mid]')].map(b => b.dataset.mid); if (!ids.length) return;
+  try {
+    const { data } = await sb.from('message_reactions').select('message_id,user_id,emoji').in('message_id', ids).limit(1000);
+    (data || []).forEach(r => { (RX[r.message_id] = RX[r.message_id] || {})[r.user_id] = r.emoji; }); ids.forEach(rxPaint);
+  } catch { }
+}
+const RXOK = ['❤️', '😂', '👍', '😮', '😢', '🔥'];
+function rxLocal(mid, uid, e) { RX[mid] = RX[mid] || {}; if (e) RX[mid][uid] = e; else delete RX[mid][uid]; rxPaint(mid); }
+Object.assign(acts, {
+  rxset: async d => {
+    if (!RXOK.includes(d.e)) return; const mid = d.mid, cur = (RX[mid] || {})[me.id], off = cur === d.e;
+    const r = off ? await sb.from('message_reactions').delete().eq('message_id', mid).eq('user_id', me.id) : await sb.from('message_reactions').upsert({ message_id: mid, user_id: me.id, emoji: d.e }, { onConflict: 'message_id,user_id' });
+    if (r.error) return fail(r.error, 'Could not react');
+    rxLocal(mid, me.id, off ? null : d.e); CHX?.ch?.send({ type: 'broadcast', event: 'react', payload: { mid, uid: me.id, e: off ? null : d.e } });
+    try { navigator.vibrate?.(8); } catch { }
+  },
+  rxtap: d => { const m = RX[d.mid] || {}; if (m[me.id]) acts.rxset({ mid: d.mid, e: m[me.id] }); }    // tap your own reaction to take it back
+});
+// double-tap a message = ❤️
+(() => {
+  let last = 0, lastEl = null;
+  document.addEventListener('click', e => {
+    const b = e.target.closest('#chat .bub[data-mid]'); if (!b || e.target.closest('button,a,.rx,img')) return;
+    const now = Date.now(); if (lastEl === b && now - last < 320) { last = 0; acts.rxset({ mid: b.dataset.mid, e: '❤️' }); } else { last = now; lastEl = b; }
+  });
+})();
+function chxClose() { if (CHX) { try { sb.removeChannel(CHX.ch); } catch { } clearTimeout(CHX.t); CHX = null; } }
+function chxOpen(id) {
+  chxClose();
+  const ch = sb.channel('chat-' + [me.id, id].sort().join('-'), { config: { broadcast: { self: false } } });
+  CHX = { ch, peer: id, t: 0, sent: 0 };
+  ch.on('broadcast', { event: 'typing' }, ({ payload }) => {
+    if (!payload || payload.uid !== id) return; const el = $('#typing'); if (!el) return; el.hidden = false;
+    clearTimeout(CHX?.t); if (CHX) CHX.t = setTimeout(() => { const e2 = $('#typing'); if (e2) e2.hidden = true; }, 3500);
+  }).on('broadcast', { event: 'react' }, ({ payload }) => {
+    if (!payload || payload.uid !== id || typeof payload.mid !== 'string') return;
+    if (payload.e !== null && !RXOK.includes(payload.e)) return; rxLocal(payload.mid, id, payload.e);
+  }).on('broadcast', { event: 'sent' }, ({ payload }) => { if (payload?.uid === id) { const e = $('#typing'); if (e) e.hidden = true; } }).subscribe();
+}
+const _vChatRX = vChat;
+vChat = async function (id) {
+  const r = await _vChatRX.apply(this, arguments);
+  try {
+    if (view !== 'chat' || openChat !== id) return r;
+    const head = $('.chathead .d-flex > div:last-child:not(.av)'); if (head && !$('#typing')) head.insertAdjacentHTML('beforeend', '<div id="typing" class="small typing" hidden>typing<span>.</span><span>.</span><span>.</span></div>');
+    chxOpen(id); rxLoad();
+  } catch { }
+  return r;
+};
+document.addEventListener('input', e => {
+  const i = e.target; if (!CHX || i.name !== 'body' || !i.closest('.chform')) return;
+  if (Date.now() - CHX.sent > 2000) { CHX.sent = Date.now(); CHX.ch.send({ type: 'broadcast', event: 'typing', payload: { uid: me.id } }); }
+});
+const _pushRX = pushBubble;
+pushBubble = function (m) { const r = _pushRX.apply(this, arguments); if (m && m.sender === me.id) CHX?.ch?.send({ type: 'broadcast', event: 'sent', payload: { uid: me.id } }); else { const e = $('#typing'); if (e) e.hidden = true; } return r; };
+const _goRX = go;
+go = function (v) { if (v !== 'chat') chxClose(); return _goRX.apply(this, arguments); };
+
+
+// =====================================================================
+// Round 24: polls on posts (create from + > Poll, vote once, live percentages). Needs round14.sql
+// =====================================================================
+const POLL = {};   // post id -> { q, opts[], ends, mine (index or null), counts[] }
+const pollOpen = p => new Date(p.ends) > new Date();
+function pollHtml(id) {
+  const p = POLL[id]; if (!p) return '';
+  const total = p.counts.reduce((a, b) => a + b, 0), show = p.mine !== null || !pollOpen(p);
+  const left = () => { const ms = new Date(p.ends) - Date.now(); if (ms <= 0) return 'Poll ended'; const h = Math.ceil(ms / 36e5); return h >= 48 ? Math.floor(h / 24) + ' days left' : h + ' h left'; };
+  return `<div class="poll" data-poll="${esc(id)}">${p.opts.map((o, i) => {
+    if (!show) return `<button type="button" class="popt" data-act="pvote" data-id="${esc(id)}" data-i="${i}">${esc(o)}</button>`;
+    const pc = total ? Math.round(p.counts[i] / total * 100) : 0;
+    return `<div class="pres${p.mine === i ? ' mine' : ''}"><i style="width:${pc}%"></i><span>${esc(o)}${p.mine === i ? ' ✓' : ''}</span><b>${pc}%</b></div>`;
+  }).join('')}<div class="pmeta">${total} vote${total === 1 ? '' : 's'} · ${left()}</div></div>`;
+}
+function pollPaint(id) {
+  document.querySelectorAll(`.fpost[data-post="${CSS.escape(id)}"]`).forEach(c => {
+    c.querySelector('.poll')?.remove(); const h = pollHtml(id); if (!h) return;
+    const ref = c.querySelector('.pact'); ref ? ref.insertAdjacentHTML('beforebegin', h) : c.insertAdjacentHTML('beforeend', h);
+  });
+}
+let POLLBUSY = false;
+async function pollScan() {
+  if (POLLBUSY) return; const cards = [...document.querySelectorAll('.fpost:not([data-pl])')]; if (!cards.length) return; POLLBUSY = true;
+  try {
+    const need = [];
+    cards.forEach(c => { c.dataset.pl = '1'; const id = c.dataset.post; if (POLL[id]) pollPaint(id); else if ((c.querySelector('.fbody')?.textContent || '').includes('📊')) need.push(id); });
+    if (!need.length) return;
+    const { data: ps } = await sb.from('polls').select('post_id,question,options,ends_at').in('post_id', need); if (!ps || !ps.length) return;
+    const ids = ps.map(p => p.post_id);
+    const [v, r] = await Promise.all([sb.from('poll_votes').select('poll_id,choice').in('poll_id', ids), sb.rpc('poll_results', { ids })]);
+    const mine = {}; (v.data || []).forEach(x => { mine[x.poll_id] = x.choice; });
+    const cnt = {}; (r.data || []).forEach(x => { cnt[x.poll_id] = x.counts; });
+    ps.forEach(p => { POLL[p.post_id] = { q: p.question, opts: p.options, ends: p.ends_at, mine: mine[p.post_id] ?? null, counts: (cnt[p.post_id] || p.options.map(() => 0)).map(Number) }; pollPaint(p.post_id); });
+  } catch { } finally { POLLBUSY = false; }
+}
+Object.assign(acts, {
+  pvote: async d => {
+    const p = POLL[d.id]; if (!p || p.mine !== null) return; const i = +d.i;
+    const { error } = await sb.from('poll_votes').insert({ poll_id: d.id, user_id: me.id, choice: i });
+    if (error) { if (/ended/i.test(error.message || '')) { p.ends = new Date(0).toISOString(); pollPaint(d.id); } return fail(error, 'Vote not saved'); }
+    p.mine = i; p.counts[i]++;
+    try { const r = await sb.rpc('poll_results', { ids: [d.id] }); const c = (r.data || [])[0]?.counts; if (c) p.counts = c.map(Number); } catch { }
+    pollPaint(d.id);
+  },
+  pollnew: () => {
+    if ($('#pollc')) return; const el = document.createElement('div'); el.id = 'pollc'; el.className = 'stov pollsheet'; el.style.zIndex = 2100; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'New poll');
+    el.innerHTML = `<div class="stbar"><button type="button" class="stx" data-act="pollclose" aria-label="Close">✕</button><b>New poll</b><button type="button" class="stshare" data-act="pollpost">Post</button></div>
+    <div class="pollform"><input id="pq" maxlength="140" placeholder="Ask a question…" aria-label="Question"><div id="popts"><input class="po" maxlength="40" placeholder="Option 1" aria-label="Option 1"><input class="po" maxlength="40" placeholder="Option 2" aria-label="Option 2"></div>
+    <button type="button" class="stcodebtn" data-act="polladd" style="margin:8px 0">+ Add option</button><label class="small" style="display:block;margin-top:8px">Poll lasts <select id="pdur" aria-label="Poll length"><option value="1">1 day</option><option value="3">3 days</option><option value="7" selected>7 days</option></select></label><div class="stnote" style="padding:12px 0 0;text-align:left">Everyone sees the question in the feed. Votes are private; only totals show.</div></div>`;
+    document.body.appendChild(el); setTimeout(() => $('#pq')?.focus(), 50);
+  },
+  pollclose: () => $('#pollc')?.remove(),
+  polladd: () => { const w = $('#popts'); if (!w || w.children.length >= 4) return; w.insertAdjacentHTML('beforeend', `<input class="po" maxlength="40" placeholder="Option ${w.children.length + 1}" aria-label="Option ${w.children.length + 1}">`); if (w.children.length >= 4) $('[data-act=polladd]').hidden = true; },
+  pollpost: async () => {
+    const q = $('#pq').value.trim(), opts = [...document.querySelectorAll('#popts .po')].map(x => x.value.trim()).filter(Boolean);
+    if (!q) return toast('Write your question first.'); if (opts.length < 2) return toast('Add at least two options.');
+    if (new Set(opts.map(o => o.toLowerCase())).size !== opts.length) return toast('Each option must be different.');
+    const btn = $('[data-act=pollpost]'); btn.disabled = true; const id = crypto.randomUUID();
+    try {
+      let r = await sb.from('feed_posts').insert({ id, author: me.id, body: '📊 ' + q }); if (r.error) throw r.error;
+      r = await sb.from('polls').insert({ post_id: id, author: me.id, question: q, options: opts, ends_at: new Date(Date.now() + (+$('#pdur').value || 7) * 864e5).toISOString() });
+      if (r.error) { await sb.from('feed_posts').delete().eq('id', id); throw r.error; }
+      $('#pollc')?.remove(); toast('Poll posted'); homeTab = 'feed'; feedMode = 'all'; feedTag = ''; go('discover');
+    } catch (e) { fail(e); btn.disabled = false; }
+  }
+});
+new MutationObserver(() => { clearTimeout(pollScan.t); pollScan.t = setTimeout(pollScan, 150); }).observe(document.getElementById('app'), { childList: true, subtree: true });
+
+
+// =====================================================================
+// Round 25: Settings (theme, text size, reduced motion, haptics, sound, opening tab) + Menu > Settings
+// =====================================================================
+const SET_K = 'cc_set';
+const setGet = () => { try { return Object.assign({ fs: 100, mo: null, hap: true, home: 'all' }, JSON.parse(localStorage.getItem(SET_K) || '{}')); } catch { return { fs: 100, mo: null, hap: true, home: 'all' }; } };
+const setPut = o => { try { localStorage.setItem(SET_K, JSON.stringify(o)); } catch { } };
+const _vib = navigator.vibrate ? navigator.vibrate.bind(navigator) : null;
+function setApply() {
+  const o = setGet(), d = document.documentElement;
+  d.style.fontSize = [90, 100, 112, 125].includes(+o.fs) ? o.fs + '%' : '';
+  const mo = o.mo === null ? matchMedia('(prefers-reduced-motion: reduce)').matches : !!o.mo; d.classList.toggle('nomo', mo);
+  try { navigator.vibrate = o.hap && _vib ? _vib : () => false; } catch { }
+}
+setApply(); { const o = setGet(); if (['all', 'following'].includes(o.home)) feedMode = o.home; }
+function renderSettings() {
+  const o = setGet(), th = curTheme(), seg = (k, cur, list) => `<div class="seg setseg" role="radiogroup">${list.map(([v, t]) => `<button type="button" role="radio" aria-checked="${String(cur) === String(v)}" class="${String(cur) === String(v) ? 'on' : ''}" data-act="set" data-k="${k}" data-v="${v}">${t}</button>`).join('')}</div>`;
+  const moNow = o.mo === null ? matchMedia('(prefers-reduced-motion: reduce)').matches : o.mo;
+  $('#legalB').innerHTML = `<div class="setlist">
+    <div class="setrow"><div><b>Theme</b></div>${seg('theme', th, [['dark', 'Dark'], ['light', 'Light']])}</div>
+    <div class="setrow"><div><b>Text size</b><small>Makes everything bigger or smaller</small></div>${seg('fs', +o.fs, [[90, 'Small'], [100, 'Normal'], [112, 'Large'], [125, 'Huge']])}</div>
+    <div class="setrow"><div><b>Open the app on</b><small>Which feed you see first</small></div>${seg('home', o.home, [['all', 'Everyone'], ['following', 'Following']])}</div>
+    <div class="setrow"><div><b>Reduce motion</b><small>Turns off animations</small></div>${seg('mo', moNow ? 1 : 0, [[0, 'Off'], [1, 'On']])}</div>
+    <div class="setrow"><div><b>Vibration</b><small>Small buzz on double-tap like and reactions</small></div>${seg('hap', o.hap ? 1 : 0, [[1, 'On'], [0, 'Off']])}</div>
+    <div class="setrow"><div><b>Sound</b></div>${seg('snd', window.fxSoundOn?.() ? 1 : 0, [[1, 'On'], [0, 'Off']])}</div>
+    <button type="button" class="menuitem" data-act="setnotif">Notification settings</button>
+    <button type="button" class="menuitem" data-act="setreset">Reset these settings</button></div>`;
+}
+function openSettings() { $('#legalT').textContent = 'Settings'; renderSettings(); bootstrap.Modal.getOrCreateInstance($('#legal')).show(); }
+Object.assign(acts, {
+  set: d => {
+    const o = setGet(), v = d.v;
+    if (d.k === 'theme') applyTheme(v === 'light' ? 'light' : 'dark');
+    else if (d.k === 'fs') o.fs = +v; else if (d.k === 'home') o.home = v === 'following' ? 'following' : 'all';
+    else if (d.k === 'mo') o.mo = v === '1'; else if (d.k === 'hap') o.hap = v === '1';
+    else if (d.k === 'snd') { if ((v === '1') !== !!window.fxSoundOn?.()) window.fxToggleSound?.(); }
+    setPut(o); setApply(); renderSettings(); if (d.k === 'hap' && o.hap) { try { navigator.vibrate?.(20); } catch { } }
+  },
+  setnotif: () => { try { bootstrap.Modal.getOrCreateInstance($('#legal')).hide(); } catch { } setTimeout(openNotifs, 250); },
+  setreset: () => { try { localStorage.removeItem(SET_K); } catch { } setApply(); renderSettings(); toast('Settings reset'); }
+});
+
+
+// stories: swipe down to close, swipe sideways to jump to the next or previous person
+(() => {
+  let x0 = 0, y0 = 0, on = false;
+  document.addEventListener('touchstart', e => { if (!STV || e.target.closest('.stviewers,input')) { on = false; return; } on = true; x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
+  document.addEventListener('touchend', e => {
+    if (!on || !STV) return; on = false; const t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0;
+    if (dy > 110 && Math.abs(dx) < 70) return stClose();
+    if (Math.abs(dx) > 80 && Math.abs(dy) < 70) { const v = STV; if (dx < 0 && v.qi < v.queue.length - 1) { v.qi++; v.i = 0; stShow(); } else if (dx > 0 && v.qi > 0) { v.qi--; v.i = 0; v.first = null; stShow(); } else if (dx < 0) stClose(); }
+  }, { passive: true });
+})();
 
 boot();
