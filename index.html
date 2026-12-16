@@ -632,6 +632,49 @@ html{-webkit-tap-highlight-color:transparent}
 button:active,.btn:active,.menuitem:active{opacity:.75}
 img{-webkit-user-drag:none}
 </style>
+<style id="r27">
+.bub .quote{display:block;border-left:3px solid #7C5CFF;background:rgba(127,127,127,.2);border-radius:6px;padding:4px 8px;margin:0 0 6px;font-size:12.5px;line-height:1.3;opacity:.95;text-align:left}
+.bub .quote b{display:block;font-size:12px}.bub .quote span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:60vw}
+.bub{transition:transform .12s}.bub.flash{animation:bflash 1.2s}@keyframes bflash{0%,60%{box-shadow:0 0 0 3px #7C5CFF}100%{box-shadow:0 0 0 0 transparent}}
+.rpbar{display:flex;align-items:center;gap:8px;border-left:3px solid #7C5CFF;background:rgba(127,127,127,.15);border-radius:8px;padding:6px 10px;margin-top:8px;font-size:13px}
+.rpbar div{flex:1;min-width:0}.rpbar b{display:block;font-size:12px}.rpbar span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;opacity:.8}
+.rpbar button{background:none;border:0;color:inherit;font-size:18px;min-width:40px;min-height:40px}
+</style>
+<style id="r28">
+.seenlbl{font-size:11.5px;opacity:.6;text-align:right;margin:-2px 4px 4px;align-self:flex-end}.seenlbl.on{color:#7C5CFF;opacity:.95}
+</style>
+<style id="r29">
+/* profile header: cover strip on top, avatar + counts below it, nothing hidden behind the cover */
+.pf .pfcover{height:96px}
+.pf .pfhead.pfig{margin-top:-30px;padding:0 16px 6px}
+.pf .pfrow{align-items:flex-end;gap:14px}
+.pf .pfrow .ring{position:relative;z-index:2}
+.pf .pfrow .pfstats{align-self:flex-end;padding-bottom:6px;position:relative;z-index:1}
+.pf .pfrow .pfstats b{font-size:1.1rem}
+.pf .pfrow .pfstats span{font-size:.72rem;white-space:nowrap}
+.pfstreak{text-align:left;font-size:13px;padding:2px 0 6px}
+.pfstreak[hidden]{display:none}
+.pf .pfig .pfbtns{gap:6px}
+.pf .pfig .pfbtns>*{flex:1 1 calc(33% - 6px);min-width:0;padding:8px 8px;font-size:.8rem;line-height:1.15;white-space:normal;text-align:center;min-height:40px;display:flex;align-items:center;justify-content:center}
+.pf .pfig h1{margin-top:6px}
+</style>
+<style id="r30">
+/* chat: clean bubbles. Report / Delete / Reply / React live in the press-and-hold menu */
+#chat .bub small button[data-act=report],#chat .bub small button[data-act=delmsg]{display:none}
+#chat .bub small{opacity:.7}
+</style>
+<style id="r31">
+.edh{font-size:1.05rem;font-weight:700;margin:22px 0 10px;padding-top:14px;border-top:1px solid rgba(127,127,127,.2)}
+.edh .small{font-weight:400}
+.edlook{display:flex;flex-wrap:wrap;gap:8px 16px}.edlook label{display:flex;align-items:center;gap:6px;margin:0}
+.edproj{border:1px solid rgba(127,127,127,.3);border-radius:16px;padding:12px;margin-bottom:12px}
+.edproj.edempty{display:none}
+.edprojh{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.edclear{background:none;border:0;color:#dc3545;font-weight:600;padding:8px;min-height:40px}
+#addproj[hidden]{display:none}
+.edproj .form-label{font-size:.85rem;margin-bottom:2px}
+[data-form=editprofile] .form-control{display:block;width:100%}[data-form=editprofile] .form-label{display:block;margin-bottom:4px}[data-form=editprofile] .edlook label{display:flex}
+</style>
 </head>
 <body>
 <button class="skip" type="button" onclick="document.getElementById('app').focus()">Skip to content</button>
