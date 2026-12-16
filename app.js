@@ -498,7 +498,8 @@ Object.assign(forms, {
     const url = (v, n) => { v = v.trim(); if (v && !httpOk(v)) throw new Error(n + ' must start with https://'); return v || null; };
     try {
       const social = {}; ['instagram', 'x', 'linkedin', 'portfolio'].forEach(k => { const v = url(f['s_' + k].value, k); if (v) social[k] = v; });
-      const projects = [0, 1, 2].map(i => ({ title: f['pt' + i].value.trim(), desc: f['pd' + i].value.trim(), stack: csv(f['ps' + i].value), repo: url(f['pr' + i].value, 'Repo link'), demo: url(f['pl' + i].value, 'Demo link') })).filter(p => p.title);
+      const projects = [0, 1, 2].map(i => ({ n: i + 1, title: f['pt' + i].value.trim(), desc: f['pd' + i].value.trim(), stack: csv(f['ps' + i].value), repo: url(f['pr' + i].value, 'Project ' + (i + 1) + ' GitHub link'), demo: url(f['pl' + i].value, 'Project ' + (i + 1) + ' demo link') }))
+        .filter(p => { if (p.title) return true; if (p.desc || p.stack.length || p.repo || p.demo) throw new Error('Project ' + p.n + ' needs a title. Add one or tap Remove.'); return false; }).map(({ n, ...p }) => p);
       const upd = { display_name: f.display_name.value.trim() || null, bio: f.bio.value.trim() || null, location_text: f.location_text.value.trim() || null, intro: f.intro.value.trim() || null, goals: f.goals.value.trim() || null, interests: csv(f.interests.value), skills: csv(f.skills.value), github_username: f.github_username.value.trim().replace(/^@/, '') || null, cover_url: url(f.cover_url.value, 'Cover URL'), social, projects, looking: LOOK.filter((_, i) => f['look' + i].checked) };
       if (avBlob) { const blob = avBlob, path = `${me.id}/avatar.jpg`; const up = await sb.storage.from('avatars').upload(path, blob, { upsert: true, contentType: 'image/jpeg' }); if (up.error) throw up.error; upd.avatar_url = sb.storage.from('avatars').getPublicUrl(path).data.publicUrl + '?v=' + Date.now(); }
       const { error } = await sb.from('profiles').update(upd).eq('id', me.id); if (error) throw error;
@@ -576,17 +577,24 @@ function vEditProfile() {
   <label class="form-label">Display name</label><input class="form-control mb-3" name="display_name" maxlength="40" value="${v(p.display_name)}">
   <label class="form-label">Short bio</label><input class="form-control mb-3" name="bio" maxlength="160" value="${v(p.bio)}">
   <label class="form-label">Location (optional)</label><input class="form-control mb-3" name="location_text" maxlength="60" value="${v(p.location_text)}">
-  <details class="edmore"><summary>More about you <span class="small fmut">(optional: links, skills, projects)</span></summary>
-  <label class="form-label">Cover image URL (https)</label><input class="form-control mb-3" name="cover_url" type="url" value="${v(p.cover_url)}">
-  <label class="form-label">Introduction</label><textarea class="form-control mb-3" name="intro" rows="3" maxlength="600">${v(p.intro)}</textarea>
-  <label class="form-label">Programming interests (comma separated)</label><input class="form-control mb-3" name="interests" value="${j(p.interests)}">
+  <h3 class="edh">About you</h3>
+  <label class="form-label">Introduction</label><textarea class="form-control mb-3" name="intro" rows="3" maxlength="600" placeholder="Tell people who you are and what you build">${v(p.intro)}</textarea>
+  <label class="form-label">Skills <span class="fmut small">languages, frameworks, tools (separate with commas)</span></label><input class="form-control mb-3" name="skills" placeholder="JavaScript, Python, React" value="${j(p.skills)}">
+  <label class="form-label">Programming interests <span class="fmut small">(separate with commas)</span></label><input class="form-control mb-3" name="interests" placeholder="Web, AI, games" value="${j(p.interests)}">
   <label class="form-label">Current goals</label><textarea class="form-control mb-3" name="goals" rows="2" maxlength="400">${v(p.goals)}</textarea>
-  <label class="form-label">Skills: languages, frameworks, tools (comma separated)</label><input class="form-control mb-3" name="skills" value="${j(p.skills)}">
-  <label class="form-label">GitHub username</label><input class="form-control mb-3" name="github_username" maxlength="39" value="${v(p.github_username)}">
-  ${['instagram', 'x', 'linkedin', 'portfolio'].map(k => `<label class="form-label">${k === 'x' ? 'X (Twitter)' : k[0].toUpperCase() + k.slice(1)} URL</label><input class="form-control mb-3" name="s_${k}" type="url" value="${v(s[k])}">`).join('')}
-  <label class="form-label d-block">Looking for</label><div class="mb-3">${LOOK.map((l, i) => `<label class="me-3"><input type="checkbox" class="form-check-input" name="look${i}" ${(p.looking || []).includes(l) ? 'checked' : ''}> ${l}</label>`).join('')}</div>
-  <h3>Projects (up to 3)</h3>${[0, 1, 2].map(i => `<div class="pfproj d-block"><input class="form-control mb-2" name="pt${i}" placeholder="Project title" maxlength="60" value="${v(pj[i]?.title)}"><input class="form-control mb-2" name="pd${i}" placeholder="Description" maxlength="200" value="${v(pj[i]?.desc)}"><input class="form-control mb-2" name="ps${i}" placeholder="Tech stack (comma separated)" value="${j(pj[i]?.stack)}"><input class="form-control mb-2" name="pr${i}" type="url" placeholder="GitHub repository URL" value="${v(pj[i]?.repo)}"><input class="form-control" name="pl${i}" type="url" placeholder="Live demo URL" value="${v(pj[i]?.demo)}"></div>`).join('')}
-  </details>
+  <label class="form-label d-block">Looking for</label><div class="mb-3 edlook">${LOOK.map((l, i) => `<label><input type="checkbox" class="form-check-input" name="look${i}" ${(p.looking || []).includes(l) ? 'checked' : ''}> ${l}</label>`).join('')}</div>
+  <h3 class="edh">Links</h3>
+  <label class="form-label">GitHub username</label><input class="form-control mb-3" name="github_username" maxlength="39" placeholder="octocat" value="${v(p.github_username)}">
+  ${['portfolio', 'linkedin', 'instagram', 'x'].map(k => `<label class="form-label">${k === 'x' ? 'X (Twitter)' : k[0].toUpperCase() + k.slice(1)} link</label><input class="form-control mb-3" name="s_${k}" type="url" placeholder="https://" value="${v(s[k])}">`).join('')}
+  <label class="form-label">Cover image link <span class="fmut small">(https address of a picture)</span></label><input class="form-control mb-3" name="cover_url" type="url" placeholder="https://" value="${v(p.cover_url)}">
+  <h3 class="edh">Projects <span class="fmut small">up to 3</span></h3>
+  <div id="projlist">${[0, 1, 2].map(i => { const x = pj[i] || {}, has = !!(x.title || x.desc || x.repo || x.demo || (x.stack || []).length); return `<div class="edproj${has ? '' : ' edempty'}" data-i="${i}"><div class="edprojh"><b>Project ${i + 1}</b><button type="button" class="edclear" data-act="clearproj" data-i="${i}">Remove</button></div>
+    <label class="form-label">Title</label><input class="form-control mb-2" name="pt${i}" placeholder="My weather app" maxlength="60" value="${v(x.title)}">
+    <label class="form-label">What it does</label><input class="form-control mb-2" name="pd${i}" placeholder="One short line" maxlength="200" value="${v(x.desc)}">
+    <label class="form-label">Tech used <span class="fmut small">(commas)</span></label><input class="form-control mb-2" name="ps${i}" placeholder="HTML, CSS, JavaScript" value="${j(x.stack)}">
+    <label class="form-label">GitHub link</label><input class="form-control mb-2" name="pr${i}" type="url" placeholder="https://github.com/…" value="${v(x.repo)}">
+    <label class="form-label">Live demo link</label><input class="form-control" name="pl${i}" type="url" placeholder="https://" value="${v(x.demo)}"></div>`; }).join('')}</div>
+  <button type="button" class="pill w-100 mb-3" id="addproj" data-act="addproj">+ Add a project</button>
   <div class="edsave"><button class="pill pri w-100">Save changes</button></div></form></div>`;
 }
 
@@ -816,7 +824,7 @@ async function adjustAvatar(file) {
 // =====================================================================
 // Round 4 (part 1): scale fixes, thumbnails, code posts, chat paging, code reviews. Needs round4.sql.
 // =====================================================================
-const APP_VERSION = '2026-12-14.8';
+const APP_VERSION = '2026-12-16.3';
 const PAGE = 15;
 let commTab = 'groups', LP = { n: 0, last: null }, chatMore = false;
 const CODE = {};                       // post id -> { lang, code }, used by Run / Fork / Copy
@@ -937,7 +945,7 @@ async function vFriends() {
 
 // ---------- chat: newest 50 first, older on demand ----------
 const bodyHtml = t => { const x = /#c=([a-z0-9]{8})\b/.exec(t || ''); return x ? `${esc(t.replace(x[0], '').trim())}<div><button class="btn btn-sm btn-primary mt-1" data-act="coljoin" data-room="${x[1]}">Join live coding</button></div>` : esc(t); };
-const bubble = m => `<div class="bub ${m.sender === me.id ? 'me' : ''}" data-mid="${esc(m.id)}" data-ts="${esc(m.created_at)}">${m.image_path ? `<img class="chatimg" loading="lazy" data-path="${esc(thumbOf(m.image_path))}" data-full="${esc(m.image_path)}" alt="Picture">` : bodyHtml(m.body)}<small>${time(m.created_at)}${m.sender !== me.id ? ` · <button class="btn btn-link p-0 text-reset" style="font-size:.7rem" data-act="report" data-id="${esc(m.id)}">Report</button>` : ` · <button class="btn btn-link p-0 text-reset" style="font-size:.7rem" data-act="delmsg" data-id="${esc(m.id)}" data-path="${esc(m.image_path || '')}">Delete</button>`}</small></div>`;
+const bubble = m => `<div class="bub ${m.sender === me.id ? 'me' : ''}" data-mid="${esc(m.id)}" data-ts="${esc(m.created_at)}"${m.read_at ? ` data-rd="${esc(m.read_at)}"` : ''}${m.reply_to ? ` data-rt="${esc(m.reply_to)}"` : ''}>${m.image_path ? `<img class="chatimg" loading="lazy" data-path="${esc(thumbOf(m.image_path))}" data-full="${esc(m.image_path)}" alt="Picture">` : bodyHtml(m.body)}<small>${time(m.created_at)}${m.sender !== me.id ? ` · <button class="btn btn-link p-0 text-reset" style="font-size:.7rem" data-act="report" data-id="${esc(m.id)}">Report</button>` : ` · <button class="btn btn-link p-0 text-reset" style="font-size:.7rem" data-act="delmsg" data-id="${esc(m.id)}" data-path="${esc(m.image_path || '')}">Delete</button>`}</small></div>`;
 const chatQuery = (id, before) => { let q = sb.from('messages').select('*').or(`and(sender.eq.${me.id},recipient.eq.${id}),and(sender.eq.${id},recipient.eq.${me.id})`).order('created_at', { ascending: false }).limit(50); return before ? q.lt('created_at', before) : q; };
 async function vChat(id) {
   openChat = id;
@@ -2287,9 +2295,11 @@ forms.send = async f => {
   const body = f.body.value.trim(); if (!body) return;
   const keep = () => { obSet([...obGet(), { u: me.id, to: openChat, body, t: Date.now() }]); f.reset(); toast('Saved on your phone. It sends when you are back online.'); };
   if (!navigator.onLine) return keep();
-  const { data, error } = await sb.from('messages').insert({ sender: me.id, recipient: openChat, body }).select().single();
+  const rt = REPLY && REPLY.to === openChat ? REPLY.id : null;
+  let { data, error } = await sb.from('messages').insert({ sender: me.id, recipient: openChat, body, ...(rt ? { reply_to: rt } : {}) }).select().single();
+  if (error && rt && /reply_to/i.test(error.message || '')) ({ data, error } = await sb.from('messages').insert({ sender: me.id, recipient: openChat, body }).select().single());
   if (error) return netErr(error) ? keep() : fail(error, 'Message not sent');
-  f.reset(); pushBubble(data);
+  f.reset(); clearReply(); pushBubble(data);
 };
 let obBusy = false;
 async function obFlush() {
@@ -2448,7 +2458,7 @@ document.addEventListener('contextmenu', e => {
   if (b) {                                                  // long press on a message: our own small menu
     e.preventDefault(); const mine = b.classList.contains('me'), id = b.dataset.mid, img = b.querySelector('.chatimg');
     const clone = b.cloneNode(true); clone.querySelectorAll('small').forEach(x => x.remove()); const text = clone.textContent.trim();
-    const items = [...(text ? [['Copy message', async () => { try { await navigator.clipboard.writeText(text); toast('Copied'); } catch { toast('Could not copy'); } }]] : []),
+    const items = [['Reply', () => setReply(id)], ...(text ? [['Copy message', async () => { try { await navigator.clipboard.writeText(text); toast('Copied'); } catch { toast('Could not copy'); } }]] : []),
       ...(mine ? [['Delete message', () => acts.delmsg({ id, path: img?.dataset.full || '' })]] : [['Report message', () => acts.report({ id })]])];
     $('#legalT').textContent = 'Message'; const box = $('#legalB');
     box.innerHTML = `<div class="rxrow">${['❤️', '😂', '👍', '😮', '😢', '🔥'].map(e => `<button type="button" class="rxb" data-rx="${e}" aria-label="React ${e}">${e}</button>`).join('')}</div>` + items.map(([n], i) => `<button type="button" class="menuitem" data-mi="${i}">${esc(n)}</button>`).join('');
@@ -2475,13 +2485,14 @@ Object.assign(acts, { pfposts: () => { const el = $('#pfposts'); if (el) el.scro
     const r = await _vFriends.apply(this, arguments);
     try {
       const rows = [...app.querySelectorAll('.irow')].filter(x => x.querySelector('[data-act=chat]')); if (!rows.length) return r;
-      const { data } = await sb.from('messages').select('sender,recipient,body,image_path,created_at').or(`sender.eq.${me.id},recipient.eq.${me.id}`).order('created_at', { ascending: false }).limit(200);
+      const q = cols => sb.from('messages').select(cols).or(`sender.eq.${me.id},recipient.eq.${me.id}`).order('created_at', { ascending: false }).limit(200);
+      let { data, error: qe } = await q('sender,recipient,body,image_path,created_at,read_at'); if (qe) ({ data } = await q('sender,recipient,body,image_path,created_at'));
       const last = {}; (data || []).forEach(m => { const o = m.sender === me.id ? m.recipient : m.sender; if (!last[o]) last[o] = m; });
       const sn = get(); let unreadN = 0;
       rows.forEach(row => {
         const id = row.querySelector('[data-act=chat]').dataset.id, m = last[id], info = row.querySelector('[data-act=user] > div:last-child:not(.av)'); row._t = m ? +new Date(m.created_at) : 0;
         if (!m || !info) return;
-        const mine = m.sender === me.id, un = !mine && (!sn[id] || new Date(m.created_at) > new Date(sn[id]));
+        const mine = m.sender === me.id, un = !mine && !m.read_at && (!sn[id] || new Date(m.created_at) > new Date(sn[id]));   // read on any device counts as read
         const txt = m.image_path ? '📷 Photo' : (/^\[?(collab|invite)/i.test(m.body || '') ? '💻 Code invite' : short(m.body, 38));
         info.innerHTML = `<b>${info.querySelector('b')?.innerHTML || ''}</b><div class="small ${un ? 'fw-bold' : 'fmut'} inbprev">${mine ? 'You: ' : ''}${esc(txt)} · ${when(m.created_at)}</div>`;
         if (un) { unreadN++; row.classList.add('hasun'); row.querySelector('.av')?.classList.add('unav'); }
@@ -2769,7 +2780,7 @@ BADGES.push(['Storyteller', '📖', 'Share a story', () => { try { return !!loca
 async function streakPill() {
   if (view !== 'profile' && view !== 'user') return; const st = $('.pfstats'); if (!st || $('.pfstreak')) return;
   const id = st.querySelector('[data-act=folist]')?.dataset.id; if (!id) return;
-  const el = document.createElement('div'); el.className = 'pfstreak'; el.hidden = true; st.after(el);
+  const el = document.createElement('div'); el.className = 'pfstreak'; el.hidden = true; (st.closest('.pfrow') || st).after(el);
   try { const { data } = await sb.rpc('code_streak', { u: id }); const r = Array.isArray(data) ? data[0] : data; if (id === me.id && r) { SRV.cur = +r.cur || SRV.cur; SRV.best = +r.best || SRV.best; } if (r && (+r.cur > 0 || +r.best > 0)) { el.hidden = false; el.innerHTML = `🔥 <b>${+r.cur}-day</b> streak <span>· best ${+r.best}</span>`; } } catch { }
 }
 function savedPill() { if (view !== 'profile') return; const b = $('.pfbtns'); if (!b || b.querySelector('[data-act=savedgo]')) return; b.insertAdjacentHTML('beforeend', '<button class="pill" data-act="savedgo">🔖 Saved</button>'); }
@@ -2853,7 +2864,7 @@ function chxOpen(id) {
   }).on('broadcast', { event: 'react' }, ({ payload }) => {
     if (!payload || payload.uid !== id || typeof payload.mid !== 'string') return;
     if (payload.e !== null && !RXOK.includes(payload.e)) return; rxLocal(payload.mid, id, payload.e);
-  }).on('broadcast', { event: 'sent' }, ({ payload }) => { if (payload?.uid === id) { const e = $('#typing'); if (e) e.hidden = true; } }).subscribe();
+  }).on('broadcast', { event: 'sent' }, ({ payload }) => { if (payload?.uid === id) { const e = $('#typing'); if (e) e.hidden = true; } }).on('broadcast', { event: 'seen' }, ({ payload }) => { if (payload?.uid === id) seenFrom(); }).subscribe();
 }
 const _vChatRX = vChat;
 vChat = async function (id) {
@@ -2949,7 +2960,7 @@ new MutationObserver(() => { clearTimeout(pollScan.t); pollScan.t = setTimeout(p
 // Round 25: Settings (theme, text size, reduced motion, haptics, sound, opening tab) + Menu > Settings
 // =====================================================================
 const SET_K = 'cc_set';
-const setGet = () => { try { return Object.assign({ fs: 100, mo: null, hap: true, home: 'all' }, JSON.parse(localStorage.getItem(SET_K) || '{}')); } catch { return { fs: 100, mo: null, hap: true, home: 'all' }; } };
+const setGet = () => { try { return Object.assign({ fs: 100, mo: null, hap: true, home: 'all', rr: true }, JSON.parse(localStorage.getItem(SET_K) || '{}')); } catch { return { fs: 100, mo: null, hap: true, home: 'all', rr: true }; } };
 const setPut = o => { try { localStorage.setItem(SET_K, JSON.stringify(o)); } catch { } };
 const _vib = navigator.vibrate ? navigator.vibrate.bind(navigator) : null;
 function setApply() {
@@ -2968,6 +2979,7 @@ function renderSettings() {
     <div class="setrow"><div><b>Open the app on</b><small>Which feed you see first</small></div>${seg('home', o.home, [['all', 'Everyone'], ['following', 'Following']])}</div>
     <div class="setrow"><div><b>Reduce motion</b><small>Turns off animations</small></div>${seg('mo', moNow ? 1 : 0, [[0, 'Off'], [1, 'On']])}</div>
     <div class="setrow"><div><b>Vibration</b><small>Small buzz on double-tap like and reactions</small></div>${seg('hap', o.hap ? 1 : 0, [[1, 'On'], [0, 'Off']])}</div>
+    <div class="setrow"><div><b>Read receipts</b><small>Tell friends when you have seen their message</small></div>${seg('rr', o.rr === false ? 0 : 1, [[1, 'On'], [0, 'Off']])}</div>
     <div class="setrow"><div><b>Sound</b></div>${seg('snd', window.fxSoundOn?.() ? 1 : 0, [[1, 'On'], [0, 'Off']])}</div>
     <button type="button" class="menuitem" data-act="setnotif">Notification settings</button>
     <button type="button" class="menuitem" data-act="setreset">Reset these settings</button></div>`;
@@ -2978,7 +2990,7 @@ Object.assign(acts, {
     const o = setGet(), v = d.v;
     if (d.k === 'theme') applyTheme(v === 'light' ? 'light' : 'dark');
     else if (d.k === 'fs') o.fs = +v; else if (d.k === 'home') o.home = v === 'following' ? 'following' : 'all';
-    else if (d.k === 'mo') o.mo = v === '1'; else if (d.k === 'hap') o.hap = v === '1';
+    else if (d.k === 'mo') o.mo = v === '1'; else if (d.k === 'rr') o.rr = v === '1'; else if (d.k === 'hap') o.hap = v === '1';
     else if (d.k === 'snd') { if ((v === '1') !== !!window.fxSoundOn?.()) window.fxToggleSound?.(); }
     setPut(o); setApply(); renderSettings(); if (d.k === 'hap' && o.hap) { try { navigator.vibrate?.(20); } catch { } }
   },
@@ -2997,5 +3009,89 @@ Object.assign(acts, {
     if (Math.abs(dx) > 80 && Math.abs(dy) < 70) { const v = STV; if (dx < 0 && v.qi < v.queue.length - 1) { v.qi++; v.i = 0; stShow(); } else if (dx > 0 && v.qi > 0) { v.qi--; v.i = 0; v.first = null; stShow(); } else if (dx < 0) stClose(); }
   }, { passive: true });
 })();
+
+
+// =====================================================================
+// Round 26: reply to a message (long-press > Reply, or swipe a message to the right). Needs round15.sql to be saved
+// =====================================================================
+let REPLY = null;   // { id, to, text, who }
+function bubText(b) { if (!b) return 'Original message'; const c = b.cloneNode(true); c.querySelectorAll('small,.rx,.quote').forEach(x => x.remove()); const t = c.textContent.replace(/\s+/g, ' ').trim(); return t ? t.slice(0, 80) : (b.querySelector('img') ? '📷 Photo' : 'Message'); }
+function bubWho(b) { return b && b.classList.contains('me') ? 'You' : ($('.chathead b')?.textContent.trim().split(' ')[0] || 'Friend'); }
+function setReply(id) {
+  const b = document.querySelector(`#chat .bub[data-mid="${CSS.escape(String(id))}"]`); if (!b || !openChat) return;
+  REPLY = { id: String(id), to: openChat, text: bubText(b), who: bubWho(b) };
+  $('#rpbar')?.remove(); const form = $('.chform'); if (!form) return;
+  form.insertAdjacentHTML('beforebegin', `<div id="rpbar" class="rpbar"><div><b>Replying to ${esc(REPLY.who)}</b><span>${esc(REPLY.text)}</span></div><button type="button" data-act="rpclear" aria-label="Cancel reply">✕</button></div>`);
+  form.querySelector('input[name=body],textarea[name=body]')?.focus();
+}
+function clearReply() { REPLY = null; $('#rpbar')?.remove(); }
+function quotePaint() {
+  document.querySelectorAll('#chat .bub[data-rt]:not([data-q])').forEach(b => {
+    b.dataset.q = '1'; const o = document.querySelector(`#chat .bub[data-mid="${CSS.escape(b.dataset.rt)}"]`);
+    b.insertAdjacentHTML('afterbegin', `<div class="quote" role="button" data-act="qjump" data-id="${esc(b.dataset.rt)}"><b>${esc(o ? bubWho(o) : 'Reply')}</b><span>${esc(bubText(o))}</span></div>`);
+  });
+}
+Object.assign(acts, {
+  rpclear: () => clearReply(),
+  qjump: d => { const o = document.querySelector(`#chat .bub[data-mid="${CSS.escape(d.id)}"]`); if (!o) return toast('That message is further up. Scroll up to load older messages.'); o.scrollIntoView({ block: 'center', behavior: 'smooth' }); o.classList.add('flash'); setTimeout(() => o.classList.remove('flash'), 1400); }
+});
+const _vChatRP = vChat;
+vChat = async function (id) { clearReply(); const r = await _vChatRP.apply(this, arguments); try { quotePaint(); } catch { } return r; };
+const _pushRP = pushBubble;
+pushBubble = function () { const r = _pushRP.apply(this, arguments); try { quotePaint(); } catch { } return r; };
+// older messages loaded by "load earlier" also get their quotes
+new MutationObserver(() => { clearTimeout(quotePaint.t); quotePaint.t = setTimeout(() => { try { quotePaint(); } catch { } }, 120); }).observe(document.getElementById('app'), { childList: true, subtree: true });
+// swipe a message to the right to reply
+(() => {
+  let b = null, x0 = 0, y0 = 0, go_ = false;
+  document.addEventListener('touchstart', e => { b = e.target.closest('#chat .bub[data-mid]'); if (!b || e.target.closest('img,button,input,textarea')) { b = null; return; } x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; go_ = false; }, { passive: true });
+  document.addEventListener('touchmove', e => { if (!b) return; const dx = e.touches[0].clientX - x0, dy = Math.abs(e.touches[0].clientY - y0); if (dy > 30) { b.style.transform = ''; b = null; return; } if (dx > 0) { b.style.transform = `translateX(${Math.min(dx, 70) * .6}px)`; go_ = dx > 70; } }, { passive: true });
+  document.addEventListener('touchend', () => { if (!b) return; b.style.transform = ''; if (go_) { setReply(b.dataset.mid); try { navigator.vibrate?.(8); } catch { } } b = null; go_ = false; });
+})();
+
+
+// =====================================================================
+// Round 27: "Seen" under your last message (can be turned off in Settings > Read receipts). Needs round16.sql
+// =====================================================================
+function seenPaint() {
+  document.querySelectorAll('.seenlbl').forEach(e => e.remove());
+  const mine = [...document.querySelectorAll('#chat .bub.me[data-mid]')]; const last = mine[mine.length - 1]; if (!last) return;
+  const seen = !!last.dataset.rd;
+  last.insertAdjacentHTML('afterend', `<div class="seenlbl${seen ? ' on' : ''}" aria-live="polite">${seen ? '✓✓ Seen' + (last.dataset.rd.length > 8 ? ' · ' + ago(last.dataset.rd) : '') : '✓ Sent'}</div>`);
+}
+function seenFrom() {   // the friend just read everything we sent
+  const now = new Date().toISOString(); document.querySelectorAll('#chat .bub.me[data-mid]:not([data-rd])').forEach(b => { b.dataset.rd = now; }); seenPaint();
+}
+let MRBUSY = 0;
+async function markRead() {
+  if (!openChat || setGet().rr === false || Date.now() - MRBUSY < 800) return; MRBUSY = Date.now(); const peer = openChat;
+  try {
+    const { error } = await sb.from('messages').update({ read_at: new Date().toISOString() }).eq('sender', peer).eq('recipient', me.id).is('read_at', null);
+    if (!error && CHX && CHX.peer === peer) CHX.ch.send({ type: 'broadcast', event: 'seen', payload: { uid: me.id } });
+  } catch { }
+}
+const _vChatSN = vChat;
+vChat = async function (id) { const r = await _vChatSN.apply(this, arguments); try { if (view === 'chat' && openChat === id) { seenPaint(); setTimeout(markRead, 900); } } catch { } return r; };
+const _pushSN = pushBubble;
+pushBubble = function (m) { const r = _pushSN.apply(this, arguments); try { seenPaint(); if (m && m.sender !== me.id && !document.hidden) setTimeout(markRead, 300); } catch { } return r; };
+document.addEventListener('visibilitychange', () => { if (!document.hidden && view === 'chat') markRead(); });
+
+
+// one-time tip about the message menu (the Report and Delete buttons moved into it)
+{
+  const _vChatTip = vChat;
+  vChat = async function (id) { const r = await _vChatTip.apply(this, arguments); try { if (view === 'chat' && !localStorage.getItem('cc_tip_msg') && document.querySelector('#chat .bub')) { localStorage.setItem('cc_tip_msg', '1'); setTimeout(() => toast('Tip: press and hold a message to reply, react, copy or report it.'), 900); } } catch { } return r; };
+}
+
+
+// edit profile: project cards (add up to 3, remove one)
+{
+  const projSync = () => { const l = $('#projlist'), b = $('#addproj'); if (!l || !b) return; b.hidden = !l.querySelector('.edempty'); };
+  Object.assign(acts, {
+    addproj: () => { const e = $('#projlist .edempty'); if (!e) return; e.classList.remove('edempty'); projSync(); e.scrollIntoView({ block: 'center', behavior: 'smooth' }); setTimeout(() => e.querySelector('input')?.focus(), 250); },
+    clearproj: d => { const c = $(`#projlist .edproj[data-i="${+d.i}"]`); if (!c) return; c.querySelectorAll('input').forEach(i => { i.value = ''; }); c.classList.add('edempty'); projSync(); }
+  });
+  const _vEP = vEditProfile; vEditProfile = function () { const r = _vEP.apply(this, arguments); setTimeout(projSync, 0); return r; };
+}
 
 boot();
