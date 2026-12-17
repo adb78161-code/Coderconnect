@@ -20,6 +20,7 @@
   try { S = JSON.parse(localStorage.getItem('cc_fx3') || 'null'); } catch { S = null; }
   const merge = (d, s) => { const o = {}; for (const k in d) o[k] = (d[k] && typeof d[k] === 'object' && !Array.isArray(d[k])) ? merge(d[k], (s && s[k]) || {}) : (s && k in s ? s[k] : d[k]); return o; };
   S = merge(DEF, S || {});
+  S.light.touch = 'off'; S.light.glow = false; S.light.cards = false; S.vis.shimmer = false; S.vis.fab = false;   // no tap rings or glow: the app stays plain
   const save = () => { try { localStorage.setItem('cc_fx3', JSON.stringify(S)); } catch { } };
 
   // ---------------------------------------------------------------- textures (drawn as SVG, no image files)
