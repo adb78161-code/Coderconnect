@@ -40,20 +40,20 @@ function renderAuth(mode = 'in') {
   app.innerHTML = mode === 'up' ? `<button class="btn btn-sm btn-outline-secondary mt-3" data-act="authmode" data-m="in">Back to sign in</button>
   <h2 class="mt-3">Create your account</h2>
   <form data-form="signup" class="cardx">
-    <input class="form-control mb-2" name="email" type="email" placeholder="Email" required autocomplete="email">
-    <input class="form-control mb-2" name="password" type="password" placeholder="Password (min 8 characters)" minlength="8" required autocomplete="new-password">
-    <input class="form-control mb-3" name="password2" type="password" placeholder="Repeat password" minlength="8" required autocomplete="new-password">
+    <div class="form-floating mb-2"><input class="form-control" id="su_email" name="email" type="email" placeholder="Email" required autocomplete="email"><label for="su_email">Email</label></div>
+    <div class="form-floating mb-2 pwwrap"><input class="form-control" id="su_pw" name="password" type="password" placeholder="Password (min 8 characters)" minlength="8" required autocomplete="new-password"><label for="su_pw">Password (min 8 characters)</label><button type="button" class="pwtog" aria-label="Show password" tabindex="-1">Show</button></div>
+    <div class="form-floating mb-3 pwwrap"><input class="form-control" id="su_pw2" name="password2" type="password" placeholder="Repeat password" minlength="8" required autocomplete="new-password"><label for="su_pw2">Repeat password</label><button type="button" class="pwtog" aria-label="Show password" tabindex="-1">Show</button></div>
     <div class="form-check mb-3"><input class="form-check-input" type="checkbox" name="terms" id="terms" required>
     <label class="form-check-label small" for="terms">I have read and agree to the ${lg('terms', 'Terms')}, the ${lg('privacy', 'Privacy Policy')} and the ${lg('deletion', 'Account Deletion Policy')}.</label></div>
     <button class="btn btn-primary w-100">Create account</button></form>`
   : mode === 'reset' ? `<button class="btn btn-sm btn-outline-secondary mt-3" data-act="authmode" data-m="in">Back to sign in</button>
   <h2 class="mt-3">Reset your password</h2><p class="text-secondary">Enter your email and we will send you a link to choose a new password.</p>
-  <form data-form="reset" class="cardx"><input class="form-control mb-3" name="email" type="email" placeholder="Email" required autocomplete="email"><button class="btn btn-primary w-100">Send reset link</button></form>`
+  <form data-form="reset" class="cardx"><div class="form-floating mb-3"><input class="form-control" id="rs_email" name="email" type="email" placeholder="Email" required autocomplete="email"><label for="rs_email">Email</label></div><button class="btn btn-primary w-100">Send reset link</button></form>`
   : `<h2 class="mt-3">Find developers to build with</h2>
   <p class="text-secondary">Match by skills, join communities, chat and share what you build.</p>
   <form data-form="signin" class="cardx">
-    <input class="form-control mb-2" name="email" type="email" placeholder="Email" required autocomplete="email">
-    <input class="form-control mb-2" name="password" type="password" placeholder="Password" required autocomplete="current-password">
+    <div class="form-floating mb-2"><input class="form-control" id="si_email" name="email" type="email" placeholder="Email" required autocomplete="email"><label for="si_email">Email</label></div>
+    <div class="form-floating mb-2 pwwrap"><input class="form-control" id="si_pw" name="password" type="password" placeholder="Password" required autocomplete="current-password"><label for="si_pw">Password</label><button type="button" class="pwtog" aria-label="Show password" tabindex="-1">Show</button></div>
     <button class="btn btn-primary w-100 mb-2">Sign in</button>
     <div class="d-flex justify-content-between"><button type="button" class="btn btn-link p-0 small" data-act="authmode" data-m="reset">Forgot password?</button><button type="button" class="btn btn-link p-0 small" data-act="authmode" data-m="up">Create account</button></div>
   </form>`;
@@ -61,8 +61,8 @@ function renderAuth(mode = 'in') {
 function renderNewPass() {
   $('#nav').classList.add('d-none'); $('#out').classList.add('d-none'); document.body.classList.remove('authed');
   app.innerHTML = `<h2 class="mt-3">Choose a new password</h2><form data-form="newpass" class="cardx">
-    <input class="form-control mb-2" name="password" type="password" placeholder="New password (min 8 characters)" minlength="8" required autocomplete="new-password">
-    <input class="form-control mb-3" name="password2" type="password" placeholder="Repeat new password" minlength="8" required autocomplete="new-password"><button class="btn btn-primary w-100">Save password</button></form>`;
+    <div class="form-floating mb-2 pwwrap"><input class="form-control" id="np_pw" name="password" type="password" placeholder="New password (min 8 characters)" minlength="8" required autocomplete="new-password"><label for="np_pw">New password (min 8 characters)</label><button type="button" class="pwtog" aria-label="Show password" tabindex="-1">Show</button></div>
+    <div class="form-floating mb-3 pwwrap"><input class="form-control" id="np_pw2" name="password2" type="password" placeholder="Repeat new password" minlength="8" required autocomplete="new-password"><label for="np_pw2">Repeat new password</label><button type="button" class="pwtog" aria-label="Show password" tabindex="-1">Show</button></div><button class="btn btn-primary w-100">Save password</button></form>`;
 }
 
 function renderSetup() {
@@ -824,7 +824,7 @@ async function adjustAvatar(file) {
 // =====================================================================
 // Round 4 (part 1): scale fixes, thumbnails, code posts, chat paging, code reviews. Needs round4.sql.
 // =====================================================================
-const APP_VERSION = '2026-12-16.3';
+const APP_VERSION = '2026-12-17.1';
 const PAGE = 15;
 let commTab = 'groups', LP = { n: 0, last: null }, chatMore = false;
 const CODE = {};                       // post id -> { lang, code }, used by Run / Fork / Copy
@@ -938,9 +938,9 @@ async function vFriends() {
       <div class="d-flex align-items-center gap-2">${avatar(names[f.requester]?.name, names[f.requester]?.avatar_url)}<b>${nm(f.requester)}</b></div><div class="d-flex gap-1"><button class="btn btn-sm btn-primary" data-act="accept" data-fid="${f.id}">Accept</button>
       <button class="btn btn-sm btn-outline-secondary" data-act="decline" data-fid="${f.id}">Decline</button></div></div>`).join('') : '<p class="text-secondary">No pending requests.</p>'}
     ${sent.length ? `<p class="small text-secondary">Waiting on: ${sent.map(f => nm(other(f))).join(', ')}</p>` : ''}
-    <h3 class="mt-3">Friends</h3>${friends.length ? friends.map(f => { const id = other(f); return `<div class="cardx irow d-flex justify-content-between align-items-center">
-      <div class="d-flex align-items-center gap-2" role="button" data-act="user" data-id="${id}">${avatar(names[id]?.name, names[id]?.avatar_url)}<div><b>${nm(id)}</b>${names[id]?.username ? `<div class="small fmut">@${esc(names[id].username)}</div>` : ''}</div></div><div class="d-flex gap-1">
-      <button class="btn btn-sm btn-outline-primary" data-act="codewith" data-id="${id}">Code together</button><button class="btn btn-sm btn-primary" data-act="chat" data-id="${id}">Message</button></div></div>`; }).join('') : '<div class="empty">No friends yet.<br><button class="btn btn-primary btn-sm mt-2" data-act="finddev">Find developers</button></div>'}`;
+    <h3 class="mt-3">Friends</h3>${friends.length ? friends.map(f => { const id = other(f); return `<div class="cardx irow irf d-flex justify-content-between align-items-center gap-2">
+      <div class="d-flex align-items-center gap-2 irfn" role="button" data-act="user" data-id="${id}">${avatar(names[id]?.name, names[id]?.avatar_url)}<div><b>${nm(id)}</b>${names[id]?.username ? `<div class="small fmut">@${esc(names[id].username)}</div>` : ''}</div></div><div class="d-flex gap-1 irfb">
+      <button class="btn btn-sm btn-outline-primary" data-act="codewith" data-id="${id}" aria-label="Code together">&lt;/&gt; Code</button><button class="btn btn-sm btn-primary" data-act="chat" data-id="${id}">Message</button></div></div>`; }).join('') : '<div class="empty">No friends yet.<br><button class="btn btn-primary btn-sm mt-2" data-act="finddev">Find developers</button></div>'}`;
 }
 
 // ---------- chat: newest 50 first, older on demand ----------
@@ -1302,6 +1302,19 @@ function helpFix() {
   let n = 0;
   PG.js = PG.js.replace(/\.([A-Za-z_]\w*)/g, (s, w) => { const c = DOMLOW[w.toLowerCase()]; if (c && c !== w) { n++; return '.' + c; } return s; });
   PG.css = PG.css.replace(/(^|[{;]\s*)([A-Za-z-]+)(\s*:)/g, (s, a, p, b) => { if (p.startsWith('--') || CSS.supports(p, 'initial')) return s; const x = nearestU(p, CSSPROPS); if (x) { n++; return a + x + b; } return s; });
+  // pictures without alt text
+  PG.html = PG.html.replace(/<img\b(?![^>]*\balt\s*=)([^>]*?)(\/?)>/gi, (x, a, sl) => { n++; return `<img${a.replace(/\s+$/, '')} alt=""${sl}>`; });
+  // tags that were opened but never closed
+  { const VOID = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr']), OPT = new Set(['p', 'li', 'dt', 'dd', 'tr', 'td', 'th', 'option', 'thead', 'tbody', 'tfoot', 'html', 'head', 'body']), st = [];
+    const src = PG.html.replace(/<!--[\s\S]*?-->/g, m => ' '.repeat(m.length)).replace(/<(script|style)[\s\S]*?<\/\1>/gi, m => ' '.repeat(m.length));
+    for (const m of src.matchAll(/<(\/?)([a-zA-Z][\w-]*)([^>]*?)(\/?)>/g)) { const t = m[2].toLowerCase(); if (m[1]) { const i = st.lastIndexOf(t); if (i >= 0) st.length = i; } else if (!VOID.has(t) && !m[4]) st.push(t); }
+    const miss = st.filter(t => !OPT.has(t)).reverse();
+    if (miss.length) { const close = miss.map(t => `</${t}>`).join(''); n += miss.length; PG.html = /<\/body>/i.test(PG.html) ? PG.html.replace(/<\/body>/i, close + '\n</body>') : PG.html.replace(/\s*$/, '') + '\n' + close; } }
+  // missing closing braces
+  const bal = (t, o, c) => (t.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(["'`])(?:\\.|(?!\1).)*\1/g, '').split(o).length - 1) - (t.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(["'`])(?:\\.|(?!\1).)*\1/g, '').split(c).length - 1);
+  { const b = bal(PG.css, '{', '}'); if (b > 0) { PG.css = PG.css.replace(/\s*$/, '') + '\n' + '}'.repeat(b); n += b; } }
+  { const b = bal(PG.js, '{', '}'); if (b > 0) { PG.js = PG.js.replace(/\s*$/, '') + '\n' + '}'.repeat(b); n += b; } }
+  { const b = bal(PG.js, '(', ')'); if (b > 0) { PG.js = PG.js.replace(/\s*$/, '') + ')'.repeat(b); n += b; } }
   return n;
 }
 const EXPL_HTML = { div: 'a box (container)', span: 'a small piece of text', p: 'a paragraph', h1: 'a big heading', h2: 'a heading', h3: 'a small heading', button: 'a button you can click', input: 'a field to type or pick something', img: 'a picture', a: 'a link', ul: 'a list', li: 'a list item', i: 'a small decoration box', label: 'a label for a field', svg: 'a drawing', select: 'a drop-down list', textarea: 'a big text box', section: 'a section of the page', header: 'the top part', footer: 'the bottom part', nav: 'a menu', canvas: 'a drawing area' };
@@ -1323,6 +1336,8 @@ function findSel(phrase) {
   if (!words.length) return null; const last = words[words.length - 1];
   if (SEL_WORDS[last] || SEL_WORDS[words[0]]) return 'body';
   const cls = new Set(), ids = new Set(), tags = new Set(); doc.body.querySelectorAll('*').forEach(e => { e.classList.forEach(c => cls.add(c)); if (e.id) ids.add(e.id); tags.add(e.tagName.toLowerCase()); });
+  const SYN = { heading: ['h1', 'h2', 'h3'], title: ['h1', 'h2'], header: ['header', 'h1'], paragraph: ['p'], text: ['p'], link: ['a'], picture: ['img'], image: ['img'], photo: ['img'], list: ['ul', 'ol'], button: ['button'], input: ['input'], footer: ['footer'] };
+  for (const w of [last, ...words]) { const syn = SYN[w.replace(/s$/, '')]; const hit = syn && syn.find(t => tags.has(t)); if (hit) return hit; }
   for (const w of [last, ...words]) { const w1 = w.replace(/s$/, ''); for (const c of cls) if (c === w || c === w1) return '.' + c; for (const i of ids) if (i === w || i === w1) return '#' + i; for (const t of tags) if (t === w || t === w1) return t; }
   for (const w of [last, ...words]) for (const c of cls) if (c.includes(w) || w.includes(c)) return '.' + c;
   return null;
@@ -1347,7 +1362,7 @@ function helpDo(text) {
   } else if ((m = t.match(/(?:make|paint|colou?r|change|turn|set)\s+(?:the\s+)?(.+?)\s+(?:colou?r\s+)?(?:to\s+|into\s+)?(#[0-9a-f]{3,8}|[a-z]+)$/)) && (/^#/.test(m[2]) || CSS.supports('color', m[2])) && !/(bigger|larger|taller|wider|smaller|shorter|narrower|round|spin|bounce|pulse|fade|shake|float|hidden|invisible)/.test(m[2])) {
     const ph = m[1].replace(/^(background|text)\s+(of\s+)?/, '$1 '), sel = need(/\btext\b/.test(ph) && !SEL_WORDS[ph.split(' ').pop()] ? ph.replace(/\btext\b/, '').trim() || 'body' : ph), prop = /\b(text|words|font)\b/.test(m[1]) ? 'color' : 'background';
     setDecl(sel, prop, m[2]); msg = `Set the ${prop === 'color' ? 'text colour' : 'colour'} of ${sel} to ${m[2]}.`;
-  } else if ((m = t.match(/make\s+(?:the\s+)?(.+?)\s+(bigger|larger|taller|wider|smaller|shorter|narrower)$/))) {
+  } else if ((m = t.match(/make\s+(?!(?:the\s+)?(?:text|words|font|letters|writing)\b)(?:the\s+)?(.+?)\s+(bigger|larger|taller|wider|smaller|shorter|narrower)$/))) {
     const sel = need(m[1]), up = /bigger|larger|taller|wider/.test(m[2]), f = up ? 1.25 : 0.8, props = /taller|shorter/.test(m[2]) ? ['height'] : /wider|narrower/.test(m[2]) ? ['width'] : ['width', 'height']; let did = false;
     for (const p of props) { const v = getDecl(sel, p), r = v && v.match(/^(-?[\d.]+)(px|%|vh|vw|em|rem)$/); if (r) { setDecl(sel, p, (Math.round(parseFloat(r[1]) * f * 10) / 10) + r[2]); did = true; } }
     if (!did) { const cur = getDecl(sel, 'transform'), k = cur && cur.match(/scale\(([\d.]+)\)/); setDecl(sel, 'transform', `scale(${Math.round((k ? parseFloat(k[1]) : 1) * f * 100) / 100})`); }
@@ -1357,21 +1372,32 @@ function helpDo(text) {
   else if ((m = t.match(/add\s+(?:a\s+)?shadow\s+(?:to|on|for)\s+(?:the\s+)?(.+)$/))) { const sel = need(m[1]); setDecl(sel, 'box-shadow', '0 8px 20px rgba(0,0,0,.35)'); msg = `Added a shadow to ${sel}.`; }
   else if ((m = t.match(/^(hide|show)\s+(?:the\s+)?(.+)$/))) { const sel = need(m[2]); if (m[1] === 'hide') setDecl(sel, 'display', 'none'); else PG.css = PG.css.replace(new RegExp('(' + sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*\\{[^}]*?)\\s*display\\s*:\\s*none\\s*;?', 'i'), '$1'); msg = `${m[1] === 'hide' ? 'Hid' : 'Showed'} ${sel}.`; }
   else if ((m = t.match(/make\s+(?:the\s+)?(.+?)\s+(spin|bounce|pulse|fade|shake|float)$/))) { const sel = need(m[1]), k = KF[m[2]]; if (!PG.css.includes('@keyframes ' + k[0])) PG.css = PG.css.replace(/\s*$/, '') + '\n' + k[1]; setDecl(sel, 'animation', k[2]); msg = `Now ${sel} will ${m[2]}.`; }
-  else throw new Error('I did not understand that. Try: "make the wall red", "make the roof taller", "round the box", "add a shadow to the house", "hide the door", "make the box spin", or "add a button that says Hello".');
+  else if ((m = t.match(/^(?:center|centre)\s+(?:the\s+)?(.+)$/))) { const sel = need(m[1]); setDecl(sel, 'text-align', 'center'); if (sel !== 'body') { setDecl(sel, 'margin-left', 'auto'); setDecl(sel, 'margin-right', 'auto'); } msg = `Centred ${sel}.`; }
+  else if ((m = t.match(/^make\s+(?:the\s+)?(.+?)\s+(bold|italic|underlined|uppercase)$/))) { const sel = need(m[1]), W = { bold: ['font-weight', '700'], italic: ['font-style', 'italic'], underlined: ['text-decoration', 'underline'], uppercase: ['text-transform', 'uppercase'] }[m[2]]; setDecl(sel, W[0], W[1]); msg = `Made ${sel} ${m[2]}.`; }
+  else if ((m = t.match(/^make\s+(?:the\s+)?(?:text|words|font|letters|writing)(?:\s+(?:of|in|on)\s+(?:the\s+)?(.+?))?\s+(bigger|larger|smaller)$/))) { const sel = m[1] ? need(m[1]) : 'body', cur = getDecl(sel, 'font-size'), r = cur && cur.match(/^(-?[\d.]+)(px|em|rem|%)$/), f = m[2] === 'smaller' ? 0.85 : 1.2; setDecl(sel, 'font-size', r ? (Math.round(parseFloat(r[1]) * f * 100) / 100) + r[2] : (m[2] === 'smaller' ? '14px' : '20px')); msg = `Made the text of ${sel} ${m[2]}.`; }
+  else if ((m = t.match(/^(?:add|put)\s+(?:a\s+)?border\s+(?:to|on|around|for)\s+(?:the\s+)?(.+)$/))) { const sel = need(m[1]); setDecl(sel, 'border', '3px solid #333'); msg = `Added a border to ${sel}.`; }
+  else if ((m = t.match(/^(?:change|set|make)\s+(?:the\s+)?font\s+(?:to|into)\s+(.+)$/))) { const F = { serif: 'Georgia, serif', 'sans-serif': 'system-ui, sans-serif', sans: 'system-ui, sans-serif', monospace: 'ui-monospace, Consolas, monospace', mono: 'ui-monospace, Consolas, monospace', cursive: 'cursive', fancy: 'cursive' }[m[1].trim()] || `"${m[1].trim().replace(/["<>;{}]/g, '')}", sans-serif`; setDecl('body', 'font-family', F); msg = `Changed the font to ${m[1].trim()}.`; }
+  else if ((m = t.match(/^(?:add|put)\s+(?:a\s+|an\s+)?(link|image|picture|list)(?:\s+(?:that says|saying|called|named|with text|:))?\s*["']?(.*?)["']?$/))) {
+    const k = m[1], txt = (text.match(/(?:says|saying|called|named|text|:)\s*["']?(.+?)["']?\s*$/i)?.[1] || m[2] || '').replace(/[<>]/g, '');
+    PG.html = PG.html.replace(/\s*$/, '') + '\n' + (k === 'link' ? `<a href="#">${esc(txt || 'Click me')}</a>` : k === 'list' ? '<ul>\n  <li>First</li>\n  <li>Second</li>\n  <li>Third</li>\n</ul>' : '<img src="https://picsum.photos/300/200" alt="' + esc(txt || 'A random picture') + '">'); msg = `Added a ${k === 'picture' ? 'image' : k}.`;
+  }
+  else throw new Error('I did not understand that. Try: "make the wall red", "make the roof taller", "round the box", "add a shadow to the house", "hide the door", "make the box spin", "add a button that says Hello", "centre the heading", "make the text bigger", "add a border to the box" or "change the font to serif".');
   HELP.undo = snap; return msg;
 }
 function helpPanel() {
   const el = $('#pghelp'); if (!el) return;
   el.innerHTML = `<div class="small text-secondary mb-2"><b>Coding helper.</b> It uses simple rules, not an AI model, so it works offline and costs nothing. It understands short commands and checks your code.</div>
     <form data-form="helpdo" class="d-flex gap-2 mb-2"><input class="form-control form-control-sm" name="q" placeholder='Tell me what to change, e.g. "make the wall red"' autocomplete="off" required><button class="btn btn-sm btn-primary">Do it</button></form>
+    <div class="helpchips mb-2">${['make the page blue', 'make the text bigger', 'centre the heading', 'add a button that says Hello', 'add a border to the box', 'change the font to serif'].map(q => `<button type="button" class="chip" data-act="helpex" data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div>
     <div class="d-flex gap-1 flex-wrap mb-2"><button class="btn btn-sm btn-outline-primary" data-act="helpcheck">Check my code</button><button class="btn btn-sm btn-outline-primary" data-act="helpexplain">Explain this tab</button><button class="btn btn-sm btn-outline-secondary" data-act="helpundo" id="helpundo" ${HELP.undo ? '' : 'disabled'}>Undo last change</button></div><div id="helpout" class="small"></div>`;
 }
 function helpApplied() { pgSyncEditors(); pgRun(); colState(); const u = $('#helpundo'); if (u) u.disabled = !HELP.undo; }
 Object.assign(acts, {
   pghelp: () => { const p = $('#pghelp'); p.hidden = !p.hidden; if (!p.hidden) helpPanel(); },
-  helpcheck: () => { const r = helpCheck(), fixable = r.some(x => /should be|Did you mean/.test(x.msg)); $('#helpout').innerHTML = r.length ? r.map(x => `<div class="hl-${x.lvl}">${{ error: 'Problem', warn: 'Check', tip: 'Tip' }[x.lvl]}: ${esc(x.msg)}</div>`).join('') + (fixable ? '<button class="btn btn-sm btn-primary mt-2" data-act="helpfix">Fix spelling problems automatically</button>' : '') : '<span class="ok">No problems found. Nice work.</span>'; },
-  helpfix: () => { HELP.undo = { html: PG.html, css: PG.css, js: PG.js }; const n = helpFix(); helpApplied(); $('#helpout').innerHTML = n ? `<span class="ok">Fixed ${n} spelling problem${n > 1 ? 's' : ''}.</span> Press "Check my code" again.` : 'Nothing could be fixed automatically.'; },
+  helpcheck: () => { const r = helpCheck(), fixable = r.some(x => /should be|Did you mean|never closed|missing|no alt text/.test(x.msg)); $('#helpout').innerHTML = r.length ? r.map(x => `<div class="hl-${x.lvl}">${{ error: 'Problem', warn: 'Check', tip: 'Tip' }[x.lvl]}: ${esc(x.msg)}</div>`).join('') + (fixable ? '<button class="btn btn-sm btn-primary mt-2" data-act="helpfix">Fix what I can automatically</button>' : '') : '<span class="ok">No problems found. Nice work.</span>'; },
+  helpfix: () => { HELP.undo = { html: PG.html, css: PG.css, js: PG.js }; const n = helpFix(); helpApplied(); $('#helpout').innerHTML = n ? `<span class="ok">Fixed ${n} problem${n > 1 ? 's' : ''}.</span> Press "Check my code" again, or "Undo" to go back.` : 'Nothing could be fixed automatically.'; },
   helpexplain: () => { $('#helpout').innerHTML = `<div class="mb-1"><b>${{ html: 'HTML', css: 'CSS', js: 'JavaScript' }[PG.tab] || 'HTML'}</b></div>` + helpExplain(['html', 'css', 'js'].includes(PG.tab) ? PG.tab : 'html').map(x => `<div class="mb-1">${x}</div>`).join(''); },
+  helpex: d => { const i = $('#pghelp [name=q]'); if (i) { i.value = d.q; i.focus(); } },
   helpundo: () => { if (!HELP.undo) return; Object.assign(PG, HELP.undo); HELP.undo = null; helpApplied(); $('#helpout').innerHTML = 'Undone.'; }
 });
 Object.assign(forms, { colsay: f => { const t = f.t.value.trim().slice(0, 200); if (!t || !COL.ch) return; COL.ch.send({ type: 'broadcast', event: 'say', payload: { n: colName(), t } }); COL.log.push({ n: 'You', t, me: true }); COL.log = COL.log.slice(-40); f.reset(); colChatRender(); } });
@@ -2197,11 +2223,34 @@ addEventListener('popstate', e => {
 
 // Menu sheet (phones show one ⋯ button instead of three text buttons)
 function openMenu() {
-  const items = [['⚙️ Settings', () => openSettings()], [window.fxSoundOn?.() ? '🔊 Sound: on (tap to mute)' : '🔇 Sound: off (tap to turn on)', () => toast(window.fxToggleSound?.() ? 'Sound on' : 'Sound off')], ['Notifications', () => openNotifs()], ['Commands and search', () => openCmd()], ['Developer tools', () => { PG.s = 'tools'; go('play'); }], ['Switch theme', () => acts.theme?.({})], ['Install app', () => installApp()],
-    ...(ADMIN ? [['Owner dashboard', () => openAdmin()]] : []), ['Blocked people', () => openBlocked()], ['Check for updates (v' + APP_VERSION + ')', () => checkVersion(true)], ['Keyboard shortcuts', () => showShortcuts()], ['Sign out', () => acts.logout?.({})]];
+  const dark = document.documentElement.getAttribute('data-ui') !== 'light', snd = !!window.fxSoundOn?.();
+  const groups = [
+    ['You', [
+      ['⚙️', 'Settings', 'Text size, motion, receipts', () => openSettings()],
+      ['🔔', 'Notifications', 'Phone alerts and history', () => openNotifs()],
+      ['🔖', 'Saved posts', 'Posts you bookmarked', () => acts.savedgo?.()],
+      ['🚫', 'Blocked people', 'Manage who you blocked', () => openBlocked()]]],
+    ['Tools', [
+      ['🔍', 'Search and commands', 'Find people, posts and actions', () => openCmd()],
+      ['🛠️', 'Developer tools', 'Colour, hash, regex and more', () => { PG.s = 'tools'; go('play'); }],
+      ['⌨️', 'Keyboard shortcuts', 'For computers', () => showShortcuts()]]],
+    ['App', [
+      [dark ? '🌙' : '☀️', dark ? 'Theme: Dark' : 'Theme: Light', 'Tap to switch', () => acts.theme?.({})],
+      [snd ? '🔊' : '🔇', snd ? 'Sound: On' : 'Sound: Off', 'Tap to switch', () => toast(window.fxToggleSound?.() ? 'Sound on' : 'Sound off')],
+      ['📲', 'Install app', 'Add to your home screen', () => installApp()],
+      ['🔄', 'Check for updates', 'You have v' + APP_VERSION, () => checkVersion(true)],
+      ...(ADMIN ? [['👑', 'Owner dashboard', 'Maintenance and reports', () => openAdmin()]] : [])]]
+  ];
+  const flat = []; let h = '';
+  const p = profile || {}, nm = p.is_anonymous ? (p.anon_alias || 'Anonymous dev') : (p.display_name || p.username || 'You');
+  h += `<button type="button" class="menuhead" data-mi="${flat.length}">${avatar(nm, p.avatar_url)}<span><b>${esc(nm)}</b><small>${p.username ? '@' + esc(p.username) + ' · ' : ''}View your profile</small></span><i aria-hidden="true">›</i></button>`; flat.push(() => go('profile'));
+  groups.forEach(([t, list]) => {
+    h += `<div class="menusec">${t}</div><div class="menugrp">` + list.map(([ic, n, sub, fn]) => { h += ''; const i = flat.length; flat.push(fn); return `<button type="button" class="menurow" data-mi="${i}"><span class="mi" aria-hidden="true">${ic}</span><span class="mt"><b>${esc(n)}</b><small>${esc(sub)}</small></span><i aria-hidden="true">›</i></button>`; }).join('') + '</div>';
+  });
+  h += `<div class="menugrp mt-3"><button type="button" class="menurow danger" data-mi="${flat.length}"><span class="mi" aria-hidden="true">🚪</span><span class="mt"><b>Sign out</b></span></button></div>`; flat.push(() => acts.logout?.({}));
   $('#legalT').textContent = 'Menu';
-  const box = $('#legalB'); box.innerHTML = items.map(([n], i) => `<button type="button" class="menuitem" data-mi="${i}">${esc(n)}</button>`).join('');
-  box.onclick = e => { const b = e.target.closest('[data-mi]'); if (!b) return; box.onclick = null; try { bootstrap.Modal.getOrCreateInstance($('#legal')).hide(); } catch { } setTimeout(items[+b.dataset.mi][1], 250); };
+  const box = $('#legalB'); box.innerHTML = h;
+  box.onclick = e => { const b = e.target.closest('[data-mi]'); if (!b) return; box.onclick = null; try { bootstrap.Modal.getOrCreateInstance($('#legal')).hide(); } catch { } setTimeout(flat[+b.dataset.mi], 250); };
   bootstrap.Modal.getOrCreateInstance($('#legal')).show();
 }
 acts.menu = openMenu; acts.update = () => checkVersion(true);
@@ -2493,7 +2542,7 @@ Object.assign(acts, { pfposts: () => { const el = $('#pfposts'); if (el) el.scro
         const id = row.querySelector('[data-act=chat]').dataset.id, m = last[id], info = row.querySelector('[data-act=user] > div:last-child:not(.av)'); row._t = m ? +new Date(m.created_at) : 0;
         if (!m || !info) return;
         const mine = m.sender === me.id, un = !mine && !m.read_at && (!sn[id] || new Date(m.created_at) > new Date(sn[id]));   // read on any device counts as read
-        const txt = m.image_path ? '📷 Photo' : (/^\[?(collab|invite)/i.test(m.body || '') ? '💻 Code invite' : short(m.body, 38));
+        const txt = m.image_path ? '📷 Photo' : (/^(\[?(collab|invite)|💻 Live coding invite)/i.test(m.body || '') ? '💻 Code invite' : short(m.body, 38));
         info.innerHTML = `<b>${info.querySelector('b')?.innerHTML || ''}</b><div class="small ${un ? 'fw-bold' : 'fmut'} inbprev">${mine ? 'You: ' : ''}${esc(txt)} · ${when(m.created_at)}</div>`;
         if (un) { unreadN++; row.classList.add('hasun'); row.querySelector('.av')?.classList.add('unav'); }
       });
@@ -3094,4 +3143,12 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && vi
   const _vEP = vEditProfile; vEditProfile = function () { const r = _vEP.apply(this, arguments); setTimeout(projSync, 0); return r; };
 }
 
+
+// =====================================================================
+// Round 28: show/hide password in sign-in forms; code helper upgrades (fix everything, more commands, one-tap examples)
+// =====================================================================
+document.addEventListener('click', e => {
+  const b = e.target.closest('.pwtog'); if (!b) return; const i = b.parentElement.querySelector('input'); if (!i) return;
+  const show = i.type === 'password'; i.type = show ? 'text' : 'password'; b.textContent = show ? 'Hide' : 'Show'; b.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+});
 boot();
