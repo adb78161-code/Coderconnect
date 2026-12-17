@@ -675,6 +675,38 @@ img{-webkit-user-drag:none}
 .edproj .form-label{font-size:.85rem;margin-bottom:2px}
 [data-form=editprofile] .form-control{display:block;width:100%}[data-form=editprofile] .form-label{display:block;margin-bottom:4px}[data-form=editprofile] .edlook label{display:flex}
 </style>
+<style id="r32">
+.pwwrap{position:relative}.pwwrap .form-control{padding-right:64px}
+.pwtog{position:absolute;right:6px;top:50%;transform:translateY(-50%);background:none;border:0;color:#7C5CFF;font-weight:600;font-size:.85rem;padding:10px;min-height:44px;z-index:5}
+.irf{flex-wrap:nowrap}.irf .irfn{flex:1 1 0;min-width:0}.irf .irfn>div:last-child:not(.av){min-width:0;flex:1}
+.irf .irfn b,.irf .inbprev,.irf .irfn .small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.irf .irfb{flex:none}.irf .irfb .btn{white-space:nowrap}
+.inbprev{max-width:none!important}
+</style>
+<style id="r33">
+.helpchips{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}.helpchips::-webkit-scrollbar{display:none}
+.helpchips .chip{flex:none;white-space:nowrap;border:1px solid rgba(127,127,127,.4);background:none;color:inherit;border-radius:14px;padding:4px 12px;font-size:12.5px}
+</style>
+<style id="r34">
+/* floating labels follow the app's dark / light colours */
+.form-floating>label{color:var(--tx);opacity:.7}
+.form-floating>.form-control:focus~label,.form-floating>.form-control:not(:placeholder-shown)~label{color:var(--tx);opacity:.75}
+.form-floating>.form-control:focus~label::after,.form-floating>.form-control:not(:placeholder-shown)~label::after{background:transparent!important}
+.form-floating>.form-control{height:calc(3.5rem + 2px)}
+</style>
+<style id="r35">
+.menuhead,.menurow{display:flex;align-items:center;gap:12px;width:100%;text-align:left;border:0;background:none;color:var(--tx);padding:12px 6px;min-height:56px}
+.menuhead{background:rgba(127,127,127,.12);border-radius:16px;padding:12px 14px;margin-bottom:6px}
+.menuhead .av{width:46px;height:46px;flex:none}.menuhead span{flex:1;min-width:0}.menuhead b,.menurow b{display:block;font-weight:600;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.menuhead small,.menurow small{display:block;opacity:.65;font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.menusec{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;opacity:.55;margin:16px 6px 4px}
+.menugrp{border-radius:16px;overflow:hidden;background:rgba(127,127,127,.08)}
+.menurow{padding:10px 14px;border-bottom:1px solid rgba(127,127,127,.15)}.menurow:last-child{border-bottom:0}
+.menurow:active,.menuhead:active{background:rgba(124,92,255,.18)}
+.menurow .mi{flex:none;width:36px;height:36px;border-radius:10px;background:rgba(127,127,127,.15);display:flex;align-items:center;justify-content:center;font-size:18px}
+.menurow .mt{flex:1;min-width:0}.menurow i,.menuhead i{font-style:normal;opacity:.4;font-size:22px}
+.menurow.danger{color:#dc3545}.menurow.danger b{color:#dc3545}
+</style>
 </head>
 <body>
 <button class="skip" type="button" onclick="document.getElementById('app').focus()">Skip to content</button>
