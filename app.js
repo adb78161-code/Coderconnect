@@ -104,8 +104,8 @@ function go(v, arg) {
 let homeTab = 'feed', feedMode = 'all', feedTag = '';
 async function vDiscover(opts = {}) {
   if (opts.q !== undefined || opts.nearby) homeTab = 'dev';
-  app.innerHTML = `<div class="seg"><button data-act="htab" data-t="feed" class="${homeTab === 'feed' ? 'on' : ''}">Feed</button><button data-act="htab" data-t="dev" class="${homeTab === 'dev' ? 'on' : ''}">Developers</button></div><div id="home"></div>`;
-  homeTab === 'feed' ? vFeed() : vDevs(opts);
+  app.innerHTML = `<div class="seg"><button data-act="htab" data-t="feed" class="${homeTab === 'feed' ? 'on' : ''}">Feed</button><button data-act="htab" data-t="exp" class="${homeTab === 'exp' ? 'on' : ''}">Explore</button><button data-act="htab" data-t="dev" class="${homeTab === 'dev' ? 'on' : ''}">Developers</button></div><div id="home"></div>`;
+  homeTab === 'feed' ? vFeed() : homeTab === 'exp' ? vExplore() : vDevs(opts);
 }
 // ---------- friends ----------
 // ---------- private chat ----------
@@ -824,7 +824,7 @@ async function adjustAvatar(file) {
 // =====================================================================
 // Round 4 (part 1): scale fixes, thumbnails, code posts, chat paging, code reviews. Needs round4.sql.
 // =====================================================================
-const APP_VERSION = '2026-12-17.1';
+const APP_VERSION = '2026-12-20.1';
 const PAGE = 15;
 let commTab = 'groups', LP = { n: 0, last: null }, chatMore = false;
 const CODE = {};                       // post id -> { lang, code }, used by Run / Fork / Copy
@@ -2368,7 +2368,7 @@ addEventListener('unhandledrejection', e => { if (netErr(e.reason) && Date.now()
 const STK = 'cc_start', stGet = () => { try { return JSON.parse(localStorage.getItem(STK) || '{}'); } catch { return {}; } };
 const stMark = k => { const s = stGet(); if (s[k]) return; s[k] = 1; try { localStorage.setItem(STK, JSON.stringify(s)); } catch { } };
 const ST_ITEMS = [['profile', 'Make your profile yours', () => go('edit')], ['friend', 'Find a friend', () => go('friends')], ['post', 'Share your first post', () => { stGo = 'post'; go('discover'); setTimeout(() => $('#home textarea, #home [name=body]')?.focus(), 500); }], ['play', 'Build something in the Playground', () => { PG.s = 'ed'; go('play'); }], ['tool', 'Try a developer tool', () => { PG.s = 'tools'; go('play'); }]];
-let stGo = '';
+let stGo = '', stSeen = 0, stGuideOpen = false;
 new MutationObserver(() => { const v = document.documentElement.dataset.view; if (v === 'edit') stMark('profile'); if (v === 'friends') stMark('friend'); if (v === 'play') stMark('play'); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-view'] });
 document.addEventListener('submit', e => { if (e.target.closest?.('[data-form=newpost]')) stMark('post'); }, true);
 const _pgTools = pgTools; pgTools = function () { stMark('tool'); return _pgTools(); };
@@ -2379,11 +2379,13 @@ vFeed = async function () {
     const s = stGet(); if (s.hide || $('#startc')) return r; const done = ST_ITEMS.filter(x => s[x[0]]).length; if (done >= ST_ITEMS.length) return r;
     const box = document.createElement('section'); box.id = 'startc'; box.className = 'cardx startc';
     box.innerHTML = `<div class="d-flex justify-content-between align-items-start gap-2"><div><div class="sec">Start here</div><b>${done} of ${ST_ITEMS.length} done</b></div><button class="btn btn-sm btn-link text-reset" data-act="starthide" aria-label="Hide the guide">Hide</button></div><div class="stbar"><i style="width:${done / ST_ITEMS.length * 100}%"></i></div>${ST_ITEMS.map(([k, n], i) => `<button type="button" class="stitem ${s[k] ? 'done' : ''}" data-act="startgo" data-i="${i}"><span class="stck">${s[k] ? '✓' : ''}</span>${n}</button>`).join('')}`;
+    if (!stSeen) { stSeen = (s.v || 0) + 1; try { const t = stGet(); t.v = stSeen; localStorage.setItem(STK, JSON.stringify(t)); } catch { } } if (stSeen > 2 && !stGuideOpen) box.classList.add('stmin');
+    box.insertAdjacentHTML('afterbegin', '<button type="button" class="stsum" data-act="stguide" aria-label="Show the guide"><b>Start here</b> <span>' + done + ' of ' + ST_ITEMS.length + ' done</span> <i>Show ▾</i></button>');
     const h = $('#home'), anchor = h?.querySelector('.pkhero'); if (anchor) anchor.after(box); else h?.prepend(box);
   } catch { }
   return r;
 };
-Object.assign(acts, { starthide: () => { stMark('hide'); $('#startc')?.remove(); }, startgo: d => ST_ITEMS[+d.i]?.[2]() });
+Object.assign(acts, { stguide: () => { stGuideOpen = true; $('#startc')?.classList.remove('stmin'); }, starthide: () => { stMark('hide'); $('#startc')?.remove(); }, startgo: d => ST_ITEMS[+d.i]?.[2]() });
 // shortcuts in the menu and the command palette
 const TOOL_CMDS = () => [['Developer tools (all)', () => { PG.s = 'tools'; go('play'); }], ...['Contrast', 'Hash', 'Make', 'Time', 'Text', 'URL', 'Shadow'].map(t => ['Tool: ' + ({ Contrast: 'colour contrast checker', Hash: 'hash text (SHA)', Make: 'password / UUID / sample text', Time: 'Unix time converter', Text: 'text cleaner and counter', URL: 'link encoder and reader', Shadow: 'box-shadow maker' })[t], () => { toolTab = t; PG.s = 'tools'; go('play'); }])];
 
@@ -3030,6 +3032,7 @@ function renderSettings() {
     <div class="setrow"><div><b>Vibration</b><small>Small buzz on double-tap like and reactions</small></div>${seg('hap', o.hap ? 1 : 0, [[1, 'On'], [0, 'Off']])}</div>
     <div class="setrow"><div><b>Read receipts</b><small>Tell friends when you have seen their message</small></div>${seg('rr', o.rr === false ? 0 : 1, [[1, 'On'], [0, 'Off']])}</div>
     <div class="setrow"><div><b>Sound</b></div>${seg('snd', window.fxSoundOn?.() ? 1 : 0, [[1, 'On'], [0, 'Off']])}</div>
+    <button type="button" class="menuitem" data-act="mydata">Download my data <small class="fmut">(posts, projects, messages, profile)</small></button>
     <button type="button" class="menuitem" data-act="setnotif">Notification settings</button>
     <button type="button" class="menuitem" data-act="setreset">Reset these settings</button></div>`;
 }
@@ -3151,4 +3154,88 @@ document.addEventListener('click', e => {
   const b = e.target.closest('.pwtog'); if (!b) return; const i = b.parentElement.querySelector('input'); if (!i) return;
   const show = i.type === 'password'; i.type = show ? 'text' : 'password'; b.textContent = show ? 'Hide' : 'Show'; b.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
 });
+// ===== Round 29: Explore tab =====
+let EXQ = '', EXR = 'week', EXP = 0;
+const EXN = 30;
+function exTile(p) {
+  const tile = p.image_path ? `<img loading="lazy" decoding="async" alt="Post picture" src="${esc(pubUrl(thumbOf(p.image_path)))}">` : `<div class="extxt">${p.code ? '<code>&lt;/&gt;</code>' : ''}${esc(String(p.body || '').replace(/\s+/g, ' ').slice(0, 90))}</div>`;
+  return `<button class="extile" data-act="popen" data-id="${p.id}" aria-label="Open post">${tile}<span class="exmeta">♥ ${Number(p.likes) || 0} · 💬 ${Number(p.comments) || 0}</span></button>`;
+}
+async function exFetch(page) {
+  const sinceMs = { day: 864e5, week: 7 * 864e5 }[EXR];
+  let q = sb.from('feed').select('id,author,body,image_path,code,likes,comments,created_at').order('likes', { ascending: false }).order('created_at', { ascending: false }).range(page * EXN, page * EXN + EXN - 1);
+  if (sinceMs) q = q.gte('created_at', new Date(Date.now() - sinceMs).toISOString());
+  const t = EXQ.trim().replace(/[%,()]/g, ' ');
+  if (t) q = q.ilike('body', '%' + t.replace(/_/g, '\\_') + '%');
+  const { data, error } = await q; if (error) throw error; return data || [];
+}
+async function exPeople() {
+  const box = $('#expeople'); if (!box || EXQ) return;
+  const [pp, fl] = await Promise.all([sb.from('public_profiles').select('id,name,avatar_url,skills,username').neq('id', me.id).order('id').limit(60), sb.from('follows').select('followee').eq('follower', me.id).limit(500)]);
+  if (pp.error) return;
+  const fo = new Set((fl.data || []).map(x => x.followee)), mine = new Set((profile?.skills || []).map(x => String(x).toLowerCase()));
+  const list = (pp.data || []).filter(p => !fo.has(p.id)).map(p => ({ p, n: (p.skills || []).filter(x => mine.has(String(x).toLowerCase())).length })).sort((a, b) => b.n - a.n).slice(0, 10);
+  if (!list.length || !$('#expeople')) { box.innerHTML = ''; return; }
+  box.innerHTML = `<div class="sec">People to follow</div><div class="expl">${list.map(({ p, n }) => `<div class="expc"><div role="button" data-act="user" data-id="${p.id}">${avatar(p.name, p.avatar_url)}<b>${esc(p.name)}</b><span>${n ? 'Shares ' + n + ' skill' + (n > 1 ? 's' : '') : esc((p.skills || [])[0] || 'Developer')}</span></div><button class="btn btn-sm btn-primary" data-act="exfol" data-id="${p.id}">Follow</button></div>`).join('')}</div>`;
+}
+async function vExplore() {
+  const box = $('#home'); if (!box) return;
+  EXP = 0;
+  box.innerHTML = `<form data-form="exsearch" class="exsearch"><input class="form-control" name="q" value="${esc(EXQ)}" placeholder="Search posts or #tags" aria-label="Search posts" maxlength="60"></form>
+  <div id="expeople"></div>
+  <div class="exchips" id="exchips"></div>
+  <div class="exrange"><button data-act="exr" data-r="day" class="${EXR === 'day' ? 'on' : ''}">Today</button><button data-act="exr" data-r="week" class="${EXR === 'week' ? 'on' : ''}">This week</button><button data-act="exr" data-r="all" class="${EXR === 'all' ? 'on' : ''}">All time</button></div>
+  <div id="exgrid" class="exgrid"><div class="text-secondary small p-3">Loading…</div></div><div id="exmore"></div>`;
+  exPeople().catch(() => { });
+  try {
+    const data = await exFetch(0);
+    const tags = {};
+    data.forEach(p => (String(p.body || '').match(/#[A-Za-z0-9_]{2,30}/g) || []).forEach(x => tags[x.toLowerCase()] = (tags[x.toLowerCase()] || 0) + 1));
+    const top = Object.entries(tags).sort((a, b) => b[1] - a[1]).slice(0, 8);
+    const ch = $('#exchips'); if (ch) ch.innerHTML = top.map(([x]) => `<button data-act="exq" data-q="${esc(x)}">${esc(x)}</button>`).join('');
+    const g = $('#exgrid'); if (!g) return;
+    g.innerHTML = data.length ? data.map(exTile).join('') : `<div class="text-secondary small p-3">Nothing here yet${EXQ ? ' for “' + esc(EXQ) + '”' : ' in this range'}. Try All time.</div>`;
+    const m = $('#exmore'); if (m) m.innerHTML = data.length === EXN ? '<button class="btn btn-outline-primary w-100 my-3" data-act="exmore">Load more</button>' : '';
+  } catch (e) { const g = $('#exgrid'); if (g) g.innerHTML = '<div class="text-secondary small p-3">Could not load Explore. Pull to refresh.</div>'; }
+}
+Object.assign(acts, {
+  exr: d => { EXR = d.r; vExplore(); },
+  exq: d => { EXQ = d.q; vExplore(); },
+  exmore: async () => {
+    const m = $('#exmore'); if (m) m.innerHTML = '<div class="text-secondary small p-2">Loading…</div>';
+    try { const data = await exFetch(++EXP); $('#exgrid')?.insertAdjacentHTML('beforeend', data.map(exTile).join('')); if (m) m.innerHTML = data.length === EXN ? '<button class="btn btn-outline-primary w-100 my-3" data-act="exmore">Load more</button>' : ''; }
+    catch (e) { EXP--; if (m) m.innerHTML = '<button class="btn btn-outline-primary w-100 my-3" data-act="exmore">Try again</button>'; }
+  },
+  exfol: async d => {
+    const btn = document.querySelector(`.expc [data-act=exfol][data-id="${d.id}"]`); if (btn) btn.disabled = true;
+    const { error } = await sb.from('follows').insert({ follower: me.id, followee: d.id });
+    if (error) { if (btn) btn.disabled = false; return fail(error, 'Could not follow'); }
+    if (btn) { btn.textContent = 'Following ✓'; btn.className = 'btn btn-sm btn-outline-secondary'; }
+  }
+});
+document.addEventListener('input', e => { const i = e.target; if (!i.matches?.('.exsearch input')) return; clearTimeout(vExplore.t); vExplore.t = setTimeout(() => { EXQ = i.value.trim(); const pos = i.selectionStart; vExplore().then(() => { const n = $('.exsearch input'); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch { } } }); }, 450); });
+forms.exsearch = f => { EXQ = (new FormData(f).get('q') || '').toString().trim(); vExplore(); };
+
+// ===== Round 30: Download my data =====
+acts.mydata = async d => {
+  const btn = document.querySelector('[data-act=mydata]'); if (btn?.dataset.busy) return; if (btn) { btn.dataset.busy = 1; btn.style.opacity = .6; }
+  try {
+    const one = async (name, q) => { try { const r = await q; return r.error ? { error: r.error.message } : r.data; } catch (e) { return { error: String(e.message || e) }; } };
+    const out = {
+      exported_at: new Date().toISOString(), app: 'CoderConnect', account: { id: me.id, email: me.email || null },
+      profile: await one('profile', sb.from('profiles').select('*').eq('id', me.id).maybeSingle()),
+      posts: await one('posts', sb.from('feed_posts').select('*').eq('author', me.id).order('created_at', { ascending: false }).limit(2000)),
+      comments: await one('comments', sb.from('feed_comments').select('*').eq('author', me.id).order('created_at', { ascending: false }).limit(2000)),
+      playground_projects: await one('pg', sb.from('playground_projects').select('*').eq('owner', me.id).limit(500)),
+      following: await one('following', sb.from('follows').select('followee,created_at').eq('follower', me.id).limit(5000)),
+      saved_posts: await one('saved', sb.from('saved_posts').select('*').limit(2000)),
+      messages: await one('messages', sb.from('messages').select('*').or(`sender.eq.${me.id},recipient.eq.${me.id}`).order('created_at', { ascending: false }).limit(5000))
+    };
+    const blob = new Blob([JSON.stringify(out, null, 2)], { type: 'application/json' }), url = URL.createObjectURL(blob), a = document.createElement('a');
+    a.href = url; a.download = 'coderconnect-my-data-' + new Date().toISOString().slice(0, 10) + '.json'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 5000);
+    toast('Your data file was downloaded');
+  } catch (e) { fail(e, 'Could not export your data'); }
+  finally { if (btn) { delete btn.dataset.busy; btn.style.opacity = ''; } }
+};
+
 boot();
