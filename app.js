@@ -824,7 +824,7 @@ async function adjustAvatar(file) {
 // =====================================================================
 // Round 4 (part 1): scale fixes, thumbnails, code posts, chat paging, code reviews. Needs round4.sql.
 // =====================================================================
-const APP_VERSION = '2026-12-20.1';
+const APP_VERSION = '2026-12-22.3';
 const PAGE = 15;
 let commTab = 'groups', LP = { n: 0, last: null }, chatMore = false;
 const CODE = {};                       // post id -> { lang, code }, used by Run / Fork / Copy
@@ -973,7 +973,7 @@ function postCard(p, names, liked, saved = new Set()) {
     <button class="fact pmore" data-act="pmenu" data-id="${p.id}" aria-label="More options" aria-expanded="false">⋯</button></div>
     <div class="pmenu" hidden>${mine ? `<button class="fact" data-act="pedit" data-id="${p.id}">Edit</button><button class="fact" data-act="ppin" data-id="${p.id}">${profile && profile.pinned_post === p.id ? 'Unpin' : 'Pin to profile'}</button><button class="fact" data-act="pdel" data-id="${p.id}" data-path="${esc(p.image_path || '')}">Delete</button>` : `<button class="fact" data-act="preport" data-id="${p.id}">Report this post</button>`}</div>
     ${p.image_path ? `<img class="postimg" loading="lazy" decoding="async" src="${esc(pubUrl(thumbOf(p.image_path)))}" data-full="${esc(p.image_path)}" data-bucket="post-images" alt="Post picture">` : ''}
-    ${p.code ? `<div class="codewrap"><div class="codehead"><span>${{ html: 'HTML', css: 'CSS', js: 'JavaScript' }[p.code_lang] || ''}</span><span><button class="fact" data-act="prun" data-id="${p.id}">Run</button><button class="fact" data-act="pfork" data-id="${p.id}">Fork to Playground</button><button class="fact" data-act="pcopy" data-id="${p.id}">Copy</button></span></div><pre class="codeblk${long ? ' clip' : ''}"><code>${hl(p.code, p.code_lang)}</code></pre>${long ? `<button class="fact" data-act="pexpand">Show all ${lines.length} lines</button>` : ''}<div class="runbox" hidden></div></div>` : ''}
+    ${p.code ? `<div class="codewrap"><div class="codehead"><span>${{ html: 'HTML', css: 'CSS', js: 'JavaScript' }[p.code_lang] || ''}</span><span><button class="fact" data-act="prun" data-id="${p.id}">Run</button><button class="fact" data-act="pfork" data-id="${p.id}">Fork to Playground</button><button class="fact" data-act="pcopy" data-id="${p.id}">Copy</button><button class="fact" data-act="psnip" data-id="${p.id}">Save</button></span></div><pre class="codeblk${long ? ' clip' : ''}"><code>${hl(p.code, p.code_lang)}</code></pre>${long ? `<button class="fact" data-act="pexpand">Show all ${lines.length} lines</button>` : ''}<div class="runbox" hidden></div></div>` : ''}
     <div class="pact"><button class="fact ${lk ? 'on' : ''}" data-act="plike" data-id="${p.id}" data-liked="${lk ? 1 : 0}" aria-label="Like"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7.500-4.600-9.500-9.200C1.200 8.600 3 5.500 6.200 5.500c1.900 0 3.200 1 3.800 2.100.6-1.100 1.900-2.100 3.800-2.100 3.200 0 5 3.100 3.700 6.300C19.500 16.400 12 21 12 21z"/></svg><span>${p.likes}</span></button><button class="fact" data-act="popen" data-id="${p.id}" aria-label="Comments"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.500 7.200L4 20l1-4.600A8 8 0 1 1 21 12z"/></svg><span>${p.comments}</span></button><button class="fact" data-act="pshare" data-id="${p.id}" aria-label="Share"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4z"/></svg></button><button class="fact ms-auto ${sv ? 'on' : ''}" data-act="psave" data-id="${p.id}" data-saved="${sv ? 1 : 0}" aria-label="${sv ? 'Saved' : 'Save'}"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg></button></div>
     ${p.body ? `<div class="fbody"><b class="cap" data-act="user" data-id="${p.author}" role="button">${nm}</b> ${rich(p.body)}</div>` : ''}
     ${p.comments > 0 ? `<button class="vall" data-act="popen" data-id="${p.id}">View ${p.comments > 1 ? 'all ' + p.comments + ' comments' : '1 comment'}</button>` : ''}</div>`;
@@ -1567,25 +1567,25 @@ function cmdList() {
 }
 function cmdRender() {
   const q = $('#cmdq').value.toLowerCase().trim().split(/\s+/).filter(Boolean);
-  CMD.items = cmdList().filter(([n]) => q.every(w => n.toLowerCase().includes(w))); CMD.sel = Math.min(CMD.sel, Math.max(0, CMD.items.length - 1));
+  CMD.items = cmdList().filter(([n]) => q.every(w => n.toLowerCase().includes(w))).concat(CMD.xq === $('#cmdq').value.trim() ? CMD.extra || [] : []); CMD.sel = Math.min(CMD.sel, Math.max(0, CMD.items.length - 1));
   $('#cmdl').innerHTML = CMD.items.map(([n], i) => `<button type="button" class="${i === CMD.sel ? 'on' : ''}" data-ci="${i}">${esc(n)}</button>`).join('') || '<div class="p-3 text-secondary">Nothing matches.</div>';
 }
 function openCmd() {
   if (!me) return; let el = $('#cmdk');
   if (!el) {
     el = document.createElement('div'); el.id = 'cmdk'; el.hidden = true;
-    el.innerHTML = '<div class="cmdcard" role="dialog" aria-label="Command palette"><input id="cmdq" class="form-control" placeholder="Type a command or page…" autocomplete="off" spellcheck="false"><div id="cmdl"></div><div class="cmdhint">↑ ↓ to move, Enter to open, Esc to close</div></div>';
+    el.innerHTML = '<div class="cmdcard" role="dialog" aria-label="Command palette"><input id="cmdq" class="form-control" placeholder="Search people, posts, snippets or commands…" autocomplete="off" spellcheck="false"><div id="cmdl"></div><div class="cmdhint">↑ ↓ to move, Enter to open, Esc to close</div></div>';
     document.body.append(el);
     el.addEventListener('mousedown', e => { if (e.target === el) closeCmd(); });
     el.addEventListener('click', e => { const b = e.target.closest('[data-ci]'); if (b) runCmd(+b.dataset.ci); });
-    $('#cmdq').addEventListener('input', () => { CMD.sel = 0; cmdRender(); });
+    $('#cmdq').addEventListener('input', () => { CMD.sel = 0; cmdRender(); cmdFind(); });
     $('#cmdq').addEventListener('keydown', e => {
       if (e.key === 'ArrowDown') { e.preventDefault(); CMD.sel = Math.min(CMD.items.length - 1, CMD.sel + 1); cmdRender(); $('#cmdl .on')?.scrollIntoView({ block: 'nearest' }); }
       else if (e.key === 'ArrowUp') { e.preventDefault(); CMD.sel = Math.max(0, CMD.sel - 1); cmdRender(); $('#cmdl .on')?.scrollIntoView({ block: 'nearest' }); }
       else if (e.key === 'Enter') { e.preventDefault(); runCmd(CMD.sel); } else if (e.key === 'Escape') closeCmd();
     });
   }
-  el.hidden = false; $('#cmdq').value = ''; CMD.sel = 0; cmdRender(); $('#cmdq').focus();
+  el.hidden = false; $('#cmdq').value = ''; CMD.extra = []; CMD.xq = ''; CMD.sel = 0; cmdRender(); $('#cmdq').focus();
 }
 const closeCmd = () => { const el = $('#cmdk'); if (el) { el.hidden = true; $('#cmdq')?.blur(); } };
 function runCmd(i) { const c = CMD.items[i]; closeCmd(); if (c) c[1](); }
@@ -2232,6 +2232,7 @@ function openMenu() {
       ['🚫', 'Blocked people', 'Manage who you blocked', () => openBlocked()]]],
     ['Tools', [
       ['🔍', 'Search and commands', 'Find people, posts and actions', () => openCmd()],
+      ['📌', 'My snippets', 'Your saved code library', () => openSnippets()],
       ['🛠️', 'Developer tools', 'Colour, hash, regex and more', () => { PG.s = 'tools'; go('play'); }],
       ['⌨️', 'Keyboard shortcuts', 'For computers', () => showShortcuts()]]],
     ['App', [
@@ -3237,5 +3238,100 @@ acts.mydata = async d => {
   } catch (e) { fail(e, 'Could not export your data'); }
   finally { if (btn) { delete btn.dataset.busy; btn.style.opacity = ''; } }
 };
+
+// ===== Round 31: Snippets library + followed tags (needs round17.sql) =====
+let MYSN = [], SNQ = '';
+const SN_LANG = { html: 'HTML', css: 'CSS', js: 'JavaScript', other: 'Other' };
+async function openSnippets() {
+  $('#legalT').textContent = 'My snippets';
+  $('#legalB').innerHTML = '<div class="sk"></div><div class="sk"></div>';
+  bootstrap.Modal.getOrCreateInstance($('#legal')).show();
+  const { data, error } = await sb.from('snippets').select('id,title,lang,code,tags,created_at').order('created_at', { ascending: false }).limit(200);
+  if (error) { $('#legalB').innerHTML = '<div class="empty">Snippets need round17.sql. Run it once in Supabase, then try again.</div>'; return; }
+  MYSN = data || []; SNQ = ''; renderSnippets(true);
+}
+function renderSnippets(full) {
+  const b = $('#legalB'); if (!b) return;
+  const q = SNQ.toLowerCase(), list = MYSN.filter(x => !q || (x.title + ' ' + (x.tags || []).join(' ') + ' ' + x.lang).toLowerCase().includes(q));
+  const rows = list.length ? list.map(x => `<div class="snrow"><div class="d-flex justify-content-between align-items-start gap-2"><div class="min-w-0"><b>${esc(x.title)}</b> <span class="badge text-bg-secondary">${SN_LANG[x.lang] || 'Other'}</span><div class="small fmut">${(x.tags || []).map(t => '#' + esc(t)).join(' ')} ${ago(x.created_at)}</div></div></div>
+    <pre class="snpre">${esc(x.code.slice(0, 220))}${x.code.length > 220 ? '…' : ''}</pre>
+    <div class="d-flex gap-1 flex-wrap"><button class="btn btn-sm btn-outline-primary" data-act="sncopy" data-id="${x.id}">Copy</button>${x.lang !== 'other' ? `<button class="btn btn-sm btn-outline-primary" data-act="snopen" data-id="${x.id}">Open in Playground</button>` : ''}<button class="btn btn-sm btn-outline-danger" data-act="sndel" data-id="${x.id}">Delete</button></div></div>`).join('') : `<div class="empty">${MYSN.length ? 'No snippet matches.' : 'No snippets yet. Add one here, or tap Save on a code post.'}</div>`;
+  if (full) b.innerHTML = `<form data-form="snnew" class="snform"><input class="form-control mb-2" name="title" maxlength="60" placeholder="Title" required aria-label="Snippet title"><div class="d-flex gap-2 mb-2"><select class="form-select" name="lang" aria-label="Language"><option value="html">HTML</option><option value="css">CSS</option><option value="js">JavaScript</option><option value="other">Other</option></select><input class="form-control" name="tags" maxlength="80" placeholder="tags: css, layout" aria-label="Tags"></div><textarea class="form-control mb-2 snta" name="code" rows="4" maxlength="20000" placeholder="Paste your code" required aria-label="Code" spellcheck="false"></textarea><button class="btn btn-primary w-100">Save snippet</button></form>
+    <input class="form-control my-3" id="snq" placeholder="Search your snippets" aria-label="Search snippets" value="${esc(SNQ)}"><div id="snlist">${rows}</div>`;
+  else { const l = $('#snlist'); if (l) l.innerHTML = rows; }
+}
+const snTags = t => String(t || '').split(/[,\s]+/).map(x => x.replace(/^#/, '').trim().toLowerCase()).filter(Boolean).slice(0, 5);
+async function snSave(row) {
+  const { data, error } = await sb.from('snippets').insert(row).select('id,title,lang,code,tags,created_at').single();
+  if (error) { fail(error, 'Could not save the snippet'); return null; } return data;
+}
+forms.snnew = async f => {
+  const v = new FormData(f), btn = f.querySelector('button'); btn.disabled = true;
+  const r = await snSave({ title: String(v.get('title') || '').trim(), lang: v.get('lang'), code: String(v.get('code') || ''), tags: snTags(v.get('tags')) });
+  btn.disabled = false; if (!r) return;
+  MYSN.unshift(r); toast('Snippet saved'); renderSnippets(true);
+};
+document.addEventListener('input', e => { if (e.target.id === 'snq') { SNQ = e.target.value; renderSnippets(false); } });
+Object.assign(acts, {
+  psnip: async d => {
+    const c = CODE[d.id]; if (!c) return toast('Open the post and try again');
+    const card = document.querySelector(`[data-post="${d.id}"]`), t = (card?.querySelector('.fbody')?.textContent || '').replace(/^\S+\s/, '').trim().slice(0, 50) || 'Saved from a post';
+    const r = await snSave({ title: t, lang: ['html', 'css', 'js'].includes(c.lang) ? c.lang : 'other', code: c.code, tags: [] });
+    if (r) { MYSN.unshift(r); toast('Saved to My snippets'); }
+  },
+  sncopy: d => { const x = MYSN.find(s => s.id === d.id); x && navigator.clipboard?.writeText(x.code).then(() => toast('Copied'), () => toast('Could not copy')); },
+  snopen: d => { const x = MYSN.find(s => s.id === d.id); if (!x) return; bootstrap.Modal.getOrCreateInstance($('#legal')).hide(); forkCode(x.lang, x.code, x.title.slice(0, 40)); },
+  sndel: async d => { if (!confirm('Delete this snippet?')) return; const { error } = await sb.from('snippets').delete().eq('id', d.id); if (error) return fail(error, 'Could not delete'); MYSN = MYSN.filter(s => s.id !== d.id); renderSnippets(false); toast('Deleted'); }
+});
+
+// followed tags (saved on your account)
+let TF = null;
+async function loadTF() { if (TF) return TF; const { data, error } = await sb.from('tag_follows').select('tag').order('created_at').limit(20); if (error) return (TF = new Set(), TF.off = true, TF); return (TF = new Set((data || []).map(x => x.tag))); }
+function tagRow() {
+  $('#tagrow')?.remove(); const h = $('#home'); if (!h || !TF || !TF.size || homeTab !== 'feed') return;
+  const d = document.createElement('div'); d.id = 'tagrow'; d.className = 'tagrow';
+  d.innerHTML = '<span class="fmut small">Your tags</span>' + [...TF].map(t => `<button type="button" data-act="htag" data-t="${esc(t)}" class="${feedTag === t ? 'on' : ''}">#${esc(t)}</button>`).join('');
+  h.prepend(d);
+}
+const _vFeedTF = vFeed;
+vFeed = async function () { const r = await _vFeedTF.apply(this, arguments); try { await loadTF(); tagRow(); } catch { } return r; };
+const _vExpTF = vExplore;
+vExplore = async function () {
+  const r = await _vExpTF.apply(this, arguments);
+  try {
+    const m = /^#([A-Za-z0-9_]{2,30})$/.exec(EXQ), box = $('#expeople'); if (!m || !box) return r; await loadTF(); if (TF.off || !$('#expeople')) return r;
+    const t = m[1].toLowerCase(), on = TF.has(t);
+    box.innerHTML = `<button type="button" class="btn btn-sm ${on ? 'btn-outline-secondary' : 'btn-primary'} mb-2" data-act="tagtog" data-t="${esc(t)}">${on ? 'Following #' + esc(t) + ' ✓' : 'Follow #' + esc(t)}</button>`;
+  } catch { }
+  return r;
+};
+acts.tagtog = async d => {
+  await loadTF(); const t = String(d.t || '').toLowerCase(), on = TF.has(t);
+  const r = on ? await sb.from('tag_follows').delete().eq('tag', t) : await sb.from('tag_follows').insert({ tag: t });
+  if (r.error) return fail(r.error, 'Could not update tags');
+  on ? TF.delete(t) : TF.add(t); toast(on ? 'Unfollowed #' + t : 'Following #' + t); if (homeTab === 'exp') vExplore(); else tagRow();
+};
+
+// ===== Round 32: one search box for people, posts, snippets and commands =====
+function cmdFind() {
+  clearTimeout(cmdFind.t); const inp = $('#cmdq'); if (!inp) return;
+  const raw = inp.value.trim();
+  if (raw.length < 2) { CMD.extra = []; CMD.xq = ''; return; }
+  cmdFind.t = setTimeout(async () => {
+    const t = raw.replace(/^#/, '').replace(/[%,()]/g, ' ').trim(); if (t.length < 2) return;
+    const like = '%' + t.replace(/_/g, '\\_') + '%', seq = cmdFind.n = (cmdFind.n || 0) + 1;
+    const safe = async q => { try { const r = await q; return r.data || []; } catch { return []; } };
+    const [pp, ps, sn] = await Promise.all([
+      safe(sb.from('public_profiles').select('id,name,username').neq('id', me.id).or(`name.ilike.${like},username.ilike.${like}`).limit(5)),
+      safe(sb.from('feed').select('id,body').ilike('body', like).order('likes', { ascending: false }).limit(5)),
+      safe(sb.from('snippets').select('id,title').ilike('title', like).limit(4))]);
+    if (seq !== cmdFind.n || $('#cmdq')?.value.trim() !== raw) return;
+    const ex = [['🔎 Search posts for “' + t + '”', () => { EXQ = raw.startsWith('#') ? raw : t; homeTab = 'exp'; go('discover'); }]];
+    pp.forEach(p => ex.push(['👤 ' + (p.name || 'Developer') + (p.username ? ' @' + p.username : ''), () => go('user', p.id)]));
+    ps.forEach(p => ex.push(['📝 ' + String(p.body || 'Post').replace(/\s+/g, ' ').slice(0, 60), () => go('post', p.id)]));
+    sn.forEach(x => ex.push(['📌 ' + x.title, () => openSnippets()]));
+    CMD.extra = ex; CMD.xq = raw; cmdRender();
+  }, 300);
+}
 
 boot();
